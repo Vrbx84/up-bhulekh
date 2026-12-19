@@ -1,0 +1,59 @@
+# Android
+*.apk
+*.ap_
+*.aab
+*.aap
+*.jks
+*.keystore
+*.ks
+
+# Gradle
+.gradle/
+build/
+*/build/
+*/.gradle/
+!gradle-wrapper.jar
+gradle.properties
+local.properties
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+*.swp
+*.swo
+*~
+.vscode/
+*.class
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Kotlin
+*.kt.bin
+
+# Generated
+*.generated.kt
+*.generated.java
+
+# Test reports
+*/test-results/
+*/reports/
+
+# Profiling
+*.hprof
+
+# Cache
+.caches/
+*.cache
+
+# Keystore directory
+keystore/
+*.jks
+
+# Environment
+.env
+.env.localgradle-*.zip
