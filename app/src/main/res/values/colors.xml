@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#1B5E20</color>
+    <color name="primary_variant">#2E7D32</color>
+    <color name="primary_light">#4CAF50</color>
+    <color name="primary_dark">#003300</color>
+    <color name="on_primary">#FFFFFF</color>
+
+    <color name="secondary">#00695C</color>
+    <color name="secondary_variant">#004D40</color>
+    <color name="secondary_light">#26A69A</color>
+    <color name="on_secondary">#FFFFFF</color>
+
+    <color name="background">#F5F5F5</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#F1F8E9</color>
+    <color name="on_background">#1B1B1B</color>
+    <color name="on_surface">#1B1B1B</color>
+    <color name="on_surface_variant">#4A4A4A</color>
+
+    <color name="error">#D32F2F</color>
+    <color name="error_container">#FCEEEE</color>
+    <color name="on_error">#FFFFFF</color>
+
+    <color name="outline">#757575</color>
+    <color name="outline_variant">#BDBDBD</color>
+
+    <!-- Status colors -->
+    <color name="status_pending">#F57C00</color>
+    <string name="status_approved">#388E3C</string>
+    <string name="status_rejected">#D32F2F</string>
+    <string name="status_in_progress">#1976D2</string>
+
+    <!-- Land type colors -->
+    <color name="land_agricultural">#4CAF50</color>
+    <color name="land_residential">#2196F3</color>
+    <color name="land_commercial">#FF9800</color>
+    <color name="land_barren">#9E9E9E</color>
+    <color name="land_forest">#2E7D32</color>
+    <color name="land_water">#00BCD4</color>
+
+    <!-- Material3 semantic colors (will be overridden by theme) -->
+    <color name="md_sys_color_primary">#1B5E20</color>
+    <color name="md_sys_color_on_primary">#FFFFFF</color>
+    <color name="md_sys_color_primary_container">#A5F3A5</color>
+    <color name="md_sys_color_on_primary_container">#002000</color>
+    <color name="md_sys_color_secondary">#00695C</color>
+    <color name="md_sys_color_on_secondary">#FFFFFF</color>
+    <color name="md_sys_color_secondary_container">#A7F0E6</color>
+    <color name="md_sys_color_on_secondary_container">#00201E</color>
+    <color name="md_sys_color_tertiary">#6A5B00</color>
+    <color name="md_sys_color_on_tertiary">#FFFFFF</color>
+    <color name="md_sys_color_tertiary_container">#F3DE85</color>
+    <color name="md_sys_color_on_tertiary_container">#211B00</color>
+    <color name="md_sys_color_error">#D32F2F</color>
+    <color name="md_sys_color_on_error">#FFFFFF</color>
+    <color name="md_sys_color_error_container">#FCEEEE</color>
+    <color name="md_sys_color_on_error_container">#410002</color>
+    <color name="md_sys_color_background">#F5F5F5</color>
+    <color name="md_sys_color_on_background">#1B1B1B</color>
+    <color name="md_sys_color_surface">#FFFFFF</color>
+    <color name="md_sys_color_on_surface">#1B1B1B</color>
+    <color name="md_sys_color_surface_variant">#F1F8E9</color>
+    <color name="md_sys_color_on_surface_variant">#4A4A4A</color>
+    <color name="md_sys_color_outline">#757575</color>
+    <color name="md_sys_color_outline_variant">#BDBDBD</color>
+    <color name="md_sys_color_inverse_surface">#313131</color>
+    <color name="md_sys_color_inverse_on_surface">#F5F5F5</color>
+    <color name="md_sys_color_inverse_primary">#81D881</color>
+    <color name="md_sys_color_shadow">#000000</color>
+    <color name="md_sys_color_surface_tint">#1B5E20</color>
+</resources>
