@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UP Bhulekh Info</string>
+
+    <!-- Home -->
+    <string name="home_title">उत्तर प्रदेश भूलेख सूचना</string>
+    <string name="home_subtitle">खतौनी, खसरा, नक्शा, वाद, ई-डिस्ट्रिक्ट और अधिक</string>
+
+    <!-- Features -->
+    <string name="feature_khatauni">खतौनी (रियल टाइम)</string>
+    <string name="feature_khasra">खसरा विवरण</string>
+    <string name="feature_naksha">भूनक्शा / नक्शा</string>
+    <string name="feature_vaad">वाद / RCMS</string>
+    <string name="feature_edistrict">ई-डिस्ट्रिक्ट</string>
+    <string name="feature_registry">रजिस्ट्री / IGRSUP</string>
+    <string name="feature_offline">ऑफलाइन डेटा</string>
+    <string name="feature_settings">सेटिंग्स</string>
+
+    <!-- Khatauni -->
+    <string name="khatauni_title">खतौनी खोजें (रियल टाइम)</string>
+    <string name="select_location">स्थान चुनें</string>
+    <string name="select_district">जिला चुनें</string>
+    <string name="select_tehsil">तहसील चुनें</string>
+    <string name="select_village">ग्राम चुनें</string>
+    <string name="select_fasli_year">फसली वर्ष चुनें</string>
+    <string name="search_options">खोज विकल्प (कोई एक भरें)</string>
+    <string name="khata_number">खाता नंबर</string>
+    <string name="khasra_number">खसरा नंबर</string>
+    <string name="owner_name">खातेदार का नाम</string>
+    <string name="enter_captcha">कैप्चा दर्ज करें</string>
+    <string name="captcha_text">कैप्चा टेक्स्ट</string>
+    <string name="refresh_captcha">कैप्चा रीफ्रेश करें</string>
+    <string name="search_khatauni">खतौनी खोजें</string>
+    <string name="searching">खोज रहे हैं…</string>
+    <string name="results_found">खोज परिणाम</string>
+
+    <!-- Khasra -->
+    <string name="khasra_title">खसरा विवरण</string>
+    <string name="khasra_detail">खसरा विवरण</string>
+    <string name="plot_report">प्लॉट रिपोर्ट</string>
+    <string name="khasra_template">खसरा टेम्पलेट</string>
+
+    <!-- Naksha -->
+    <string name="naksha_title">भूनक्शा / नक्शा</string>
+    <string name="village_map">ग्राम नक्शा</string>
+    <string name="plot_info">प्लॉट जानकारी</string>
+
+    <!-- Vaad -->
+    <string name="vaad_title">वाद / RCMS</string>
+    <string name="search_cases">वाद खोजें</string>
+    <string name="cause_list">कारण सूची</string>
+    <string name="case_number">वाद संख्या</string>
+    <string name="party_name">पक्षकार का नाम</string>
+    <string name="case_type">वाद प्रकार</string>
+    <string name="year">वर्ष</string>
+
+    <!-- EDistrict -->
+    <string name="edistrict_title">ई-डिस्ट्रिक्ट सेवाएं</string>
+    <string name="services_list">उपलब्ध सेवाएं</string>
+    <string name="application_status">आवेदन स्थिति</string>
+    <string name="my_applications">मेरे आवेदन</string>
+
+    <!-- Registry -->
+    <string name="registry_title">रजिस्ट्री / IGRSUP</string>
+    <string name="property_search">संपत्ति खोज</string>
+    <string name="registry_detail">रजिस्ट्री विवरण</string>
+    <string name="sro_list">SRO सूची</string>
+
+    <!-- Settings -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="language">भाषा</string>
+    <string name="default_location">डिफ़ॉल्ट स्थान</string>
+    <string name="biometric_lock">बायोमेट्रिक लॉक</string>
+    <string name="notifications">सूचनाएं</string>
+    <string name="offline_mode">ऑफलाइन मोड</string>
+    <string name="data_saver">डेटा सेवर</string>
+    <string name="clear_cache">कैश साफ़ करें</string>
+    <string name="about_app">ऐप के बारे में</string>
+
+    <!-- Common -->
+    <string name="loading">लोड हो रहा है…</string>
+    <string name="error_generic">कुछ गलत हुआ। पुनः प्रयास करें।</string>
+    <string name="error_network">नेटवर्क त्रुटि। इंटरनेट जांचें।</string>
+    <string name="error_server">सर्वर त्रुटि। बाद में कोशिश करें।</string>
+    <string name="no_data">कोई डेटा नहीं मिला</string>
+    <string name="retry">पुनः प्रयास करें</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="ok">ठीक है</string>
+    <string name="save">सहेजें</string>
+    <string name="delete">हटाएं</string>
+    <string name="edit">संपादित करें</string>
+    <string name="close">बंद करें</string>
+    <string name="refresh">रीफ्रेश</string>
+    <string name="search">खोजें</string>
+
+    <!-- Offline -->
+    <string name="offline_mode_enabled">ऑफलाइन मोड सक्षम</string>
+    <string name="offline_mode_disabled">ऑफलाइन मोड अक्षम</string>
+    <string name="data_synced">डेटा सिंक हो गया</string>
+    <string name="sync_failed">सिंक विफल</string>
+
+    <!-- Biometric -->
+    <string name="biometric_prompt_title">पहचान सत्यापित करें</string>
+    <string name="biometric_prompt_subtitle">ऐप अनलॉक करने के लिए फिंगरप्रिंट/फेस आईडी का उपयोग करें</string>
+    <string name="biometric_prompt_negative">रद्द करें</string>
+
+    <!-- WebView -->
+    <string name="webview_loading">पेज लोड हो रहा है…</string>
+    <string name="webview_error">पेज लोड करने में त्रुटि</string>
+
+    <!-- Captcha -->
+    <string name="captcha_invalid">अमान्य कैप्चा। पुनः प्रयास करें।</string>
+    <string name="captcha_expired">कैप्चा समाप्त हो गया। नया जनरेट करें।</string>
+
+    <!-- Permissions -->
+    <string name="permission_location_rationale">स्थान अनुमति नक्शा और खसरा प्लॉट के लिए आवश्यक है</string>
+    <string name="permission_camera_rationale">कैमरा अनुमति दस्तावेज़ स्कैन के लिए आवश्यक है</string>
+    <string name="permission_storage_rationale">स्टोरेज अनुमति ऑफलाइन डेटा सहेजने के लिए आवश्यक है</string>
+</resources>
