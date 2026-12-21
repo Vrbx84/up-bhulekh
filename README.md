@@ -40,9 +40,9 @@ Latest APK: **[Releases](https://github.com/Vrbx84/up-bhulekh/releases/latest)**
 ## Screenshots
 
 <p>
-  <img src="assets/screenshot-khatauni.jpg" width="240" alt="Home screen - Bhulekh Unofficial">
-  <img src="assets/screenshot-vaad.jpg" width="240" alt="Khatauni district tehsil village picker">
-  <img src="assets/screenshot-registry.jpg" width="240" alt="Khatedaar list with PDF download">
+  <img src="assets/screenshot-home.jpg" width="240" alt="Home screen - Bhulekh Unofficial">
+  <img src="assets/screenshot-picker.jpg" width="240" alt="Khatauni district tehsil village picker">
+  <img src="assets/screenshot-list.jpg" width="240" alt="Khatedaar list with PDF download">
 </p>
 
 ## Data aur disclaimer
