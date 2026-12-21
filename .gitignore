@@ -56,7 +56,8 @@ keystore/
 
 # Environment
 .env
-.env.localgradle-*.zip
+.env.local
+gradle-*.zip
 
-# Stable app signing key is committed on purpose (see build.gradle.kts)
-!app/upbhulekh.keystore
+# Temporary download files
+*.part

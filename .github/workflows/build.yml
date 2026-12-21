@@ -1,14 +1,18 @@
-name: Build Debug APK
+name: Build & Release Android APK
 
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE'
+      - 'assets/**'
   pull_request:
     branches: [main, master]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -25,38 +29,68 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Setup Gradle Wrapper
+        run: chmod +x gradlew
 
-      - name: Build Debug APK
+      - name: Setup Release Keystore (from GitHub Secrets)
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         run: |
-          chmod +x gradlew
-          gradle assembleDebug --no-daemon
+          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
+            echo "$RELEASE_KEYSTORE_B64" | base64 -d > release.keystore
+            echo "Using RELEASE_KEYSTORE_B64 secret for signed release build"
+          else
+            echo "Notice: RELEASE_KEYSTORE_B64 not set; falling back to app/upbhulekh.keystore"
+          fi
 
-      - name: Upload Debug APK as artifact
+      - name: Build Signed Release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon -PappVersionCode=${{ github.run_number }} -PappVersionName=1.12.${{ github.run_number }}
+
+      - name: Verify APK Signing Certificate
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - name: Prepare Release APK
+        run: cp app/build/outputs/apk/release/app-release.apk UPBhulekh-v1.12.${{ github.run_number }}.apk
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: up-bhulekh-release-apk
+          path: UPBhulekh-v1.12.${{ github.run_number }}.apk
           retention-days: 30
 
-      - name: Create GitHub Release and upload APK
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+  release:
+    needs: build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Release APK Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: up-bhulekh-release-apk
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: UPBhulekh-v1.12.${{ github.run_number }}.apk
           tag_name: v${{ github.run_number }}
-          name: UP Bhulekh App - v${{ github.run_number }}
+          name: UP Bhulekh App - v1.12.${{ github.run_number }}
           body: |
-            ## UP Bhulekh App - Debug Build
+            ## UP Bhulekh App - Signed Release Build
 
-            **Build:** ${{ github.run_number }}
-            **Branch:** ${{ github.ref }}
+            **Version:** `1.12.${{ github.run_number }}`
             **Commit:** ${{ github.sha }}
 
-            Download the APK from the assets below to install on your Android device.
+            Download `UPBhulekh-v1.12.${{ github.run_number }}.apk` below and install directly on your Android device.
+          make_latest: true
           draft: false
           prerelease: false
         env:

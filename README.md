@@ -1,72 +1,123 @@
-# Bhulekh Unofficial
-
 <p align="center">
-  <img src="assets/icon.png" width="128" alt="Bhulekh Unofficial icon">
+  <img src="assets/icon.png" width="96" alt="Bhulekh Unofficial icon" />
 </p>
 
-Uttar Pradesh ki zameen ka record — **khatauni, registry, vaad, naksha,
-circle rate** — seedha app ke andar, website khole bina. Data live official
-portals se aata hai.
+# UP Bhulekh (Unofficial Android App)
 
-An unofficial Android app for Uttar Pradesh land records: real-time khatauni
-(record of rights), property registration index, revenue court cases (vaad),
-cadastral map (bhu-naksha) and circle rates — fetched live from the official
-UP government portals, in simple Hindi.
+[![Build & Release Android APK](https://github.com/Vrbx84/up-bhulekh/actions/workflows/build.yml/badge.svg)](https://github.com/Vrbx84/up-bhulekh/actions/workflows/build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-bhulekh?label=Release)](https://github.com/Vrbx84/up-bhulekh/releases/latest)
+[![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2034)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Download
+Uttar Pradesh ki zameen ka record — **khatauni, registry, vaad, naksha, circle rate** — seedha app ke andar, website khole bina. Data live official portals se aata hai.
 
-Latest APK: **[Releases](https://github.com/Vrbx84/up-bhulekh/releases/latest)**
-(`app-debug.apk`)
+An unofficial Android app for Uttar Pradesh land records: real-time khatauni (record of rights), property registration index, revenue court cases (vaad), cadastral map (bhu-naksha), and circle rates — fetched live from the official UP government portals in simple Hindi.
 
-## Features
-
-- **खतौनी (Real Time Khatauni)** — जिला → तहसील → ग्राम चुनें, phir
-  गाटा/खसरा, खाता संख्या ya खातेदार ke naam se search; पूरे ग्राम ke saare
-  khatedaar ki list, khule hue naam par green tick ✓, aur har naam ke paas
-  **PDF download** button — khatauni PDF aasan Hindi mein, kul zameen
-  hectare + lagbhag beegha mein.
-- **जमीन की रजिस्ट्री (Registry)** — जिला → SRO → ग्राम → वर्ष, portal captcha
-  app ke andar hi, registry list simple cards mein.
-- **वाद / खारिज दाखिल (Revenue court cases)** — वाद संख्या, गाटा ya
-  वादी/प्रतिवादी ke naam se search.
-- **भू-नक्शा (Cadastral map)** — गाटा ka naksha photo aur plot jaankari.
-- **खसरा देखें**, **मूल्यांकन सूची (सर्कल रेट)**, **सेव PDF** (banaye gaye
-  PDF ki list), **राजस्व अधिकारी संपर्क**, **वरासत स्थिति**,
-  **आय/जाति/निवास status**.
-- **क्षेत्रफल कैलकुलेटर** — hectare → varg meter / acre / bigha.
-- Tez loading: login aur gaon/khatedaar list cache hoti hai, repeat open
-  turant hota hai.
+---
 
 ## Screenshots
 
-<p>
-  <img src="assets/screenshot-home.jpg" width="240" alt="Home screen - Bhulekh Unofficial">
-  <img src="assets/screenshot-picker.jpg" width="240" alt="Khatauni district tehsil village picker">
-  <img src="assets/screenshot-list.jpg" width="240" alt="Khatedaar list with PDF download">
-</p>
+| Home | District / Tehsil / Village Picker | Khatedaar List & PDF |
+|:---:|:---:|:---:|
+| <img src="assets/screenshot-home.jpg" width="220" alt="Home screen - Bhulekh Unofficial" /> | <img src="assets/screenshot-picker.jpg" width="220" alt="Khatauni district tehsil village picker" /> | <img src="assets/screenshot-list.jpg" width="220" alt="Khatedaar list with PDF download" /> |
 
-## Data aur disclaimer
+---
 
-- Yeh **unofficial** app hai, kisi sarkari vibhag se sambandhit nahi.
-- Data live official portals se aata hai: `upbhulekh.gov.in`
-  (PublicBhuApi), `igrsup.gov.in`, `vaad.up.gov.in`, `upbhunaksha.gov.in`.
-  Internet zaroori hai. Portal server kabhi slow/error deta hai; app khud
-  retry kar leta hai.
-- Khatauni **उद्धरण खतौनी की अप्रमाणित प्रति (uncertified extract)** hai,
-  keval jaankari hetu. Nyayalaya/bank/sarkari kaam ke liye pramanit
-  (certified) prati hi maanya hai — CSC/tehsil se lein.
+## System Requirements
 
-## Build
+| Requirement | Details |
+|---|---|
+| **Android Version** | **Android 7.0+ (`minSdk 24`, `targetSdk 34`)** |
+| **Internet** | Required for live UP portal data (saved PDFs work offline) |
+| **Permissions** | `INTERNET`, `ACCESS_NETWORK_STATE` only |
+
+---
+
+## Features
+
+- **खतौनी (Real Time Khatauni)** — जिला → तहसील → ग्राम चुनें, फिर गाटा/खसरा, खाता संख्या या खातेदार के नाम से सर्च; पूरे ग्राम के सारे खातेदारों की लिस्ट, खुले हुए नाम पर green tick ✓, और हर नाम के पास **PDF download** बटन (कुल जमीन हेक्टेयर + लगभग बीघा में)।
+- **जमीन की रजिस्ट्री (Registry)** — जिला → SRO → ग्राम → वर्ष, portal captcha app के अंदर ही, registry list simple cards में।
+- **वाद / खारिज दाखिल (Revenue court cases)** — वाद संख्या, गाटा या वादी/प्रतिवादी के नाम से सर्च।
+- **भू-नक्शा (Cadastral map)** — गाटा का नक्शा फोटो और प्लॉट जानकारी।
+- **खसरा देखें**, **मूल्यांकन सूची (सर्कल रेट)**, **सेव PDF**, **राजस्व अधिकारी संपर्क**, **वरासत स्थिति**, **आय/जाति/निवास status**।
+- **क्षेत्रफल कैलकुलेटर** — हेक्टेयर → वर्ग मीटर / एकड़ / बीघा।
+- तेज़ लोडिंग: ग्राम/खातेदार लिस्ट लोकल कैश होती है।
+
+---
+
+## Security & Privacy
+
+- Minimal permissions: only `INTERNET` and `ACCESS_NETWORK_STATE` (no `REQUEST_INSTALL_PACKAGES`, no storage permission needed).
+- `usesCleartextTraffic="false"` — HTTPS enforced across all connections.
+- `android:allowBackup="false"` — saved local files are not backed up to cloud automatically.
+- `FileProvider` is `exported="false"` (used only for sharing/opening generated PDFs).
+- Release builds are signed via GitHub Actions Secrets (`RELEASE_KEYSTORE_B64`).
+
+---
+
+## Installation (APK)
+
+1. Download the latest signed release `UPBhulekh-v*.apk` from [Releases](https://github.com/Vrbx84/up-bhulekh/releases/latest).
+2. Install on any Android 7.0+ device.
+
+---
+
+## Building from Source
+
+This repository includes the **Gradle Wrapper** (`gradlew` / `gradlew.bat`).
+
+### Requirements
+- **JDK:** 17
+- **AGP:** 8.5.0 | **Kotlin:** 1.9.24
+- **Android SDK:** `compileSdk 34`, `minSdk 24`, `targetSdk 34`
+
+### Build Steps
 
 ```bash
+git clone https://github.com/Vrbx84/up-bhulekh.git
+cd up-bhulekh
+
+# Debug build
 ./gradlew assembleDebug
+
+# Signed Release build (requires keystore & env vars)
+./gradlew assembleRelease -PappVersionCode=1 -PappVersionName=1.12.0
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`. GitHub par push karne se
-Actions workflow APK banakar Release mein upload kar deta hai.
+GitHub Actions automatically builds a signed release APK on every push to `main` and publishes it to [Releases](https://github.com/Vrbx84/up-bhulekh/releases).
 
-Tech: Kotlin + Jetpack Compose (Material3), OkHttp, org.json.
+---
+
+## Project Structure
+
+```text
+app/src/main/java/com/upbhulekh/app/
+├── data/
+│   ├── BhulekhApi.kt          # Real-time Khatauni / village data API
+│   ├── IgrsApi.kt             # Registry index API
+│   ├── NakshaApi.kt           # Bhu-Naksha cadastral map API
+│   └── VaadApi.kt             # Revenue court (RCCMS/Vaad) API
+└── ui/
+    ├── MainActivity.kt        # Main Compose UI & navigation
+    ├── KhatauniPdf.kt         # Simple Hindi Khatauni PDF generator
+    ├── OriginalKhatauniPdf.kt # Original format PDF view/export
+    ├── Registry.kt            # Registry lookup UI
+    ├── Vaad.kt                # Revenue court cases UI
+    ├── Naksha.kt              # Map viewer UI
+    ├── SavedPdfs.kt           # Offline saved PDFs list
+    └── Services.kt            # Extra UP citizen services & calculator
+```
+
+---
+
+## Data & Disclaimer
+
+- Yeh **unofficial** app hai, kisi sarkari vibhag se sambandhit nahi.
+- Data live official portals se aata hai: `upbhulekh.gov.in`, `igrsup.gov.in`, `vaad.up.gov.in`, `upbhunaksha.gov.in`.
+- Khatauni **उद्धरण खतौनी की अप्रमाणित प्रति (uncertified extract)** hai, keval jaankari hetu. Nyayalaya/bank/sarkari kaam ke liye pramanit (certified) prati hi maanya hai — CSC/tehsil se lein.
+
+---
 
 ## License
 
-[MIT](LICENSE)
+This project is licensed under the [MIT License](LICENSE).

@@ -11,8 +11,8 @@ android {
         applicationId = "com.upbhulekh.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.12.0"
+        versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 16
+        versionName = (project.findProperty("appVersionName") as? String) ?: "1.12.0"
     }
 
     buildFeatures {
@@ -23,12 +23,16 @@ android {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
 
-    // One stable signing key for every build (committed in repo on purpose:
-    // personal unofficial app). Without this, each CI run used a fresh
-    // random debug key and Android refused to install updates over the
-    // old app. NOTE: key in a public repo means anyone can sign an APK
-    // with this identity — acceptable here, do not reuse for anything else.
     signingConfigs {
+        create("release") {
+            val releaseKeystore = rootProject.file("release.keystore")
+            if (releaseKeystore.exists()) {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: ""
+            }
+        }
         create("stable") {
             storeFile = file("upbhulekh.keystore")
             storePassword = "upbhulekh"
@@ -39,7 +43,12 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("stable")
+            val releaseKeystore = rootProject.file("release.keystore")
+            signingConfig = if (releaseKeystore.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("stable")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
