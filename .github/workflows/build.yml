@@ -39,8 +39,11 @@ jobs:
           if [ -n "$RELEASE_KEYSTORE_B64" ]; then
             echo "$RELEASE_KEYSTORE_B64" | base64 -d > release.keystore
             echo "Using RELEASE_KEYSTORE_B64 secret for signed release build"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Notice: PR build without secrets; using debug signing fallback"
           else
-            echo "Notice: RELEASE_KEYSTORE_B64 not set; falling back to app/upbhulekh.keystore"
+            echo "::error::RELEASE_KEYSTORE_B64 secret is missing!"
+            exit 1
           fi
 
       - name: Build Signed Release APK

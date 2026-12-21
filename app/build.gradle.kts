@@ -33,12 +33,6 @@ android {
                 keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: ""
             }
         }
-        create("stable") {
-            storeFile = file("upbhulekh.keystore")
-            storePassword = "upbhulekh"
-            keyAlias = "upbhulekh"
-            keyPassword = "upbhulekh"
-        }
     }
 
     buildTypes {
@@ -47,7 +41,7 @@ android {
             signingConfig = if (releaseKeystore.exists()) {
                 signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("stable")
+                signingConfigs.getByName("debug")
             }
             isMinifyEnabled = false
             proguardFiles(
@@ -57,7 +51,6 @@ android {
         }
         debug {
             isDebuggable = true
-            signingConfig = signingConfigs.getByName("stable")
         }
     }
 
