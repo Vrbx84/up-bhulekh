@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.NakshaApi
 import com.upbhulekh.app.data.NakshaPlace
+import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.launch
 
 /**
@@ -89,7 +90,10 @@ fun NakshaScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(topBar = { AppBar("भू-नक्शा (गाटा नक्शा)", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("भू-नक्शा (गाटा नक्शा)", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(16.dp)
                 .imePadding().verticalScroll(rememberScrollState()),
@@ -167,7 +171,7 @@ fun NakshaScreen(onBack: () -> Unit) {
                     "गाटा $gataNo का नक्शा — ${village?.name ?: ""}",
                     fontSize = 17.sp, fontWeight = FontWeight.Bold
                 )
-                Card(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth()) {
                     Image(
                         bitmap.asImageBitmap(),
                         contentDescription = "गाटा नक्शा",
@@ -181,7 +185,7 @@ fun NakshaScreen(onBack: () -> Unit) {
 
             plotInfo?.takeIf { it.isNotBlank() }?.let { info ->
                 Text("गाटा जानकारी", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Card(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)

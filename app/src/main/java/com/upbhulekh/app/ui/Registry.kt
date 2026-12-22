@@ -23,7 +23,6 @@ import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +50,7 @@ import com.upbhulekh.app.data.IgrsVillage
 import com.upbhulekh.app.data.PortalServerException
 import com.upbhulekh.app.data.RegistryRow
 import com.upbhulekh.app.data.SroOffice
+import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -270,7 +271,10 @@ fun RegistryScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) -> U
                     )
     }
 
-    Scaffold(topBar = { AppBar("जमीन की रजिस्ट्री देखें", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("जमीन की रजिस्ट्री देखें", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -390,7 +394,7 @@ fun RegistryScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) -> U
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(filtered) { row ->
-                            Card(Modifier.fillMaxWidth()) {
+                            GlassCard(Modifier.fillMaxWidth()) {
                                 Column(
                                     Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(3.dp)

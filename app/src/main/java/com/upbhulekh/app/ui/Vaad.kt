@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -41,6 +40,8 @@ import com.upbhulekh.app.data.VaadApi
 import com.upbhulekh.app.data.VaadDetail
 import com.upbhulekh.app.data.VaadOption
 import com.upbhulekh.app.data.VaadResult
+import com.upbhulekh.app.ui.theme.GlassCard
+import com.upbhulekh.app.ui.theme.GlassDialog
 import kotlinx.coroutines.launch
 
 private val VAAD_MODES = listOf(
@@ -225,7 +226,10 @@ fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
     }
 
 
-    Scaffold(topBar = { AppBar("वाद स्थिति देखें", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("वाद स्थिति देखें", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(16.dp)
                 .imePadding().verticalScroll(rememberScrollState()),
@@ -468,7 +472,7 @@ fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
                 }
                 if (res.rows.isEmpty()) {
                     res.message?.let { msg ->
-                        Card(Modifier.fillMaxWidth()) {
+                        GlassCard(Modifier.fillMaxWidth()) {
                             Text(msg, Modifier.padding(14.dp), fontSize = 16.sp)
                         }
                     }
@@ -478,7 +482,7 @@ fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
                         fontSize = 17.sp, fontWeight = FontWeight.Bold
                     )
                     for (row in res.rows.take(100)) {
-                        Card(Modifier.fillMaxWidth()) {
+                        GlassCard(Modifier.fillMaxWidth()) {
                             Column(
                                 Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -564,32 +568,34 @@ fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
     }
 
     detail?.let { d ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { detail = null },
-            title = { Text("वाद विवरण") },
-            text = {
-                Column(
-                    Modifier.imePadding().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (d.pairs.size >= 3) {
-                        for ((label, value) in d.pairs) {
-                            Column {
-                                Text(
-                                    label, fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    } else {
-                        Text(d.text.ifBlank { "विवरण नहीं मिला।" }, fontSize = 15.sp)
-                    }
-                }
-            },
-            confirmButton = {
+            title = { Text("वाद विवरण", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+            buttons = {
                 TextButton(onClick = { detail = null }) { Text("बंद करें") }
             }
-        )
+        ) {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (d.pairs.size >= 3) {
+                    for ((label, value) in d.pairs) {
+                        Column {
+                            Text(
+                                label, fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    Text(d.text.ifBlank { "विवरण नहीं मिला।" }, fontSize = 15.sp)
+                }
+            }
+        }
     }
 }

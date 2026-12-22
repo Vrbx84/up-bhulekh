@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -31,11 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -124,7 +125,10 @@ fun SavedPdfsScreen(onBack: () -> Unit) {
     var pdfs by remember { mutableStateOf<List<SavedPdf>?>(null) }
     LaunchedEffect(Unit) { pdfs = loadSavedPdfs(context) }
 
-    Scaffold(topBar = { AppBar("सेव PDF", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("सेव PDF", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -149,7 +153,7 @@ fun SavedPdfsScreen(onBack: () -> Unit) {
                     Text("कुल PDF: ${list.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(list) { pdf ->
-                            Card(Modifier.fillMaxWidth()) {
+                            GlassCard(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(pdf.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                     val date = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale("hi", "IN"))

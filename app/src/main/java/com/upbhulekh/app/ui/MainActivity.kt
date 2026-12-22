@@ -9,6 +9,8 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.imePadding
@@ -22,20 +24,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -47,8 +51,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,13 +60,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.upbhulekh.app.R
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
 import com.upbhulekh.app.data.Owner
@@ -72,7 +80,15 @@ import com.upbhulekh.app.data.RecordRow
 import com.upbhulekh.app.data.RorDetail
 import com.upbhulekh.app.data.Tehsil
 import com.upbhulekh.app.data.Village
+import com.upbhulekh.app.ui.theme.GlassBackdrop
+import com.upbhulekh.app.ui.theme.GlassBannerSurface
+import com.upbhulekh.app.ui.theme.GlassCard
+import com.upbhulekh.app.ui.theme.GlassDialog
+import com.upbhulekh.app.ui.theme.GlassDragHandle
+import com.upbhulekh.app.ui.theme.LocalGlassPalette
 import com.upbhulekh.app.ui.theme.UPBhulekhTheme
+import com.upbhulekh.app.ui.theme.loadSavedTheme
+import com.upbhulekh.app.ui.theme.saveTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -101,6 +117,7 @@ private sealed class Screen {
     object Registry : Screen()
     data class Vaad(val mode: Int) : Screen()
     object Naksha : Screen()
+    object Settings : Screen()
 }
 
 data class Preset(
@@ -113,62 +130,115 @@ class MainActivity : ComponentActivity() {
         BhulekhApi.init(this)
         BhulekhApi.warmUp()
         setContent {
-            UPBhulekhTheme {
-                var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-                BackHandler(enabled = screen !is Screen.Home) { screen = Screen.Home }
-                when (val s = screen) {
-                    is Screen.Home -> HomeScreen(
-                        onOpen = { screen = it }
-                    )
-                    is Screen.Khatauni -> KhatauniScreen(
-                        preset = s.preset,
-                        khasraMode = s.khasraMode,
-                        onBack = { screen = Screen.Home }
-                    )
-                    is Screen.SavedPdfs -> SavedPdfsScreen { screen = Screen.Home }
-                    is Screen.Officers -> OfficerContactsScreen(
-                        onBack = { screen = Screen.Home },
-                        onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
-                    )
-                    is Screen.Registry -> RegistryScreen(
-                        onBack = { screen = Screen.Home },
-                        onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
-                    )
-                    is Screen.CircleRate -> CircleRateScreen(
-                        onBack = { screen = Screen.Home },
-                        onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
-                    )
-                    is Screen.EdistrictStatus -> EdistrictStatusScreen(
-                        onBack = { screen = Screen.Home },
-                        onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
-                    )
-                    is Screen.Vaad -> VaadScreen(s.mode) { screen = Screen.Home }
-                    is Screen.Naksha -> NakshaScreen { screen = Screen.Home }
-                    is Screen.Web -> WebScreen(s.title, s.url, s.jsAfterLoad) { screen = Screen.Home }
-                    is Screen.Tools -> ToolsScreen { screen = Screen.Home }
+            var currentTheme by remember { mutableStateOf(loadSavedTheme(this)) }
+            UPBhulekhTheme(themePreset = currentTheme) {
+                GlassBackdrop {
+                    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+                    BackHandler(enabled = screen !is Screen.Home) { screen = Screen.Home }
+                    when (val s = screen) {
+                        is Screen.Home -> HomeScreen(
+                            onOpen = { screen = it }
+                        )
+                        is Screen.Khatauni -> KhatauniScreen(
+                            preset = s.preset,
+                            khasraMode = s.khasraMode,
+                            onBack = { screen = Screen.Home }
+                        )
+                        is Screen.SavedPdfs -> SavedPdfsScreen { screen = Screen.Home }
+                        is Screen.Officers -> OfficerContactsScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
+                        )
+                        is Screen.Registry -> RegistryScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
+                        )
+                        is Screen.CircleRate -> CircleRateScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
+                        )
+                        is Screen.EdistrictStatus -> EdistrictStatusScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
+                        )
+                        is Screen.Vaad -> VaadScreen(s.mode) { screen = Screen.Home }
+                        is Screen.Naksha -> NakshaScreen { screen = Screen.Home }
+                        is Screen.Web -> WebScreen(s.title, s.url, s.jsAfterLoad) { screen = Screen.Home }
+                        is Screen.Tools -> ToolsScreen { screen = Screen.Home }
+                        is Screen.Settings -> SettingsScreen(
+                            currentTheme = currentTheme,
+                            onSelectTheme = { picked ->
+                                currentTheme = picked
+                                saveTheme(this@MainActivity, picked)
+                            },
+                            onBack = { screen = Screen.Home }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppBar(title: String, onBack: (() -> Unit)? = null) {
-    TopAppBar(
-        title = { Text(title, fontWeight = FontWeight.Bold) },
-        navigationIcon = {
+fun AppBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null
+) {
+    val g = LocalGlassPalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        GlassBannerSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .padding(horizontal = 6.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
             if (onBack != null) {
-                TextButton(onClick = onBack) {
-                    Text("←", fontSize = 22.sp, color = MaterialTheme.colorScheme.onPrimary)
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Text(
+                        "←",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = g.bannerContent
+                    )
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = g.bannerContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (onSettings != null) {
+                IconButton(
+                    onClick = onSettings,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_settings),
+                        contentDescription = "सेटिंग / थीम",
+                        tint = g.bannerContent,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            titleContentColor = MaterialTheme.colorScheme.onPrimary
-        )
-    )
+        }
+    }
 }
 
 private data class HomeItem(val title: String, val subtitle: String, val action: () -> Screen)
@@ -228,32 +298,48 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         ),
         "टूल्स" to listOf(
             HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा") { Screen.Tools },
-            HomeItem("यूनिट कनवर्टर", "जमीन नाप बदलें") { Screen.Tools }
+            HomeItem("यूनिट कनवर्टर", "जमीन नाप बदलें") { Screen.Tools },
+            HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम बदलें") { Screen.Settings }
         )
     )
 
-    Scaffold(topBar = { AppBar("उत्तर प्रदेश भूलेख (Unofficial App)") }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            AppBar(
+                title = "उत्तर प्रदेश भूलेख (Unofficial)",
+                onSettings = { onOpen(Screen.Settings) }
+            )
+        }
+    ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(12.dp),
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             for ((section, items) in sections) {
                 item {
                     Text(
-                        section, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        section, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 2.dp)
                     )
                 }
                 items(items.chunked(2)) { rowItems ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (item in rowItems) {
-                            Card(
-                                Modifier.weight(1f).clickable { onOpen(item.action()) }
+                            GlassCard(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(18.dp),
+                                onClick = { onOpen(item.action()) }
                             ) {
                                 Column(Modifier.padding(12.dp)) {
-                                    Text(item.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        item.title,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.height(3.dp))
                                     Text(
                                         item.subtitle, fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -313,7 +399,7 @@ private fun saveOpened(context: Context, villageCode: String, opened: Set<String
         .edit().putStringSet("opened_$villageCode", opened).apply()
 }
 
-/** Searchable picker dialog (district / tehsil / village). */
+/** Searchable liquid-glass picker dialog (district / tehsil / village). */
 @Composable
 fun <T> PickerDialog(
     title: String,
@@ -325,45 +411,68 @@ fun <T> PickerDialog(
     var query by remember { mutableStateOf("") }
     val filtered = if (query.isBlank()) items
     else items.filter { label(it).contains(query.trim(), ignoreCase = true) }
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it },
-                    label = { Text("खोजें...") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+        title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 19.sp) },
+        buttons = {
+            TextButton(onClick = onDismiss) { Text("बंद करें") }
+        }
+    ) {
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            label = { Text("खोजें...") }, singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(Modifier.heightIn(max = 380.dp)) {
+            items(filtered) { item ->
+                Text(
+                    label(item),
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onPick(item) }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(filtered) { item ->
-                        Text(
-                            label(item),
-                            Modifier.fillMaxWidth().clickable { onPick(item) }.padding(12.dp),
-                            fontSize = 16.sp
-                        )
-                    }
-                    if (filtered.isEmpty()) {
-                        item { Text("कोई परिणाम नहीं", Modifier.padding(12.dp)) }
-                    }
+            }
+            if (filtered.isEmpty()) {
+                item {
+                    Text(
+                        "कोई परिणाम नहीं",
+                        Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("बंद करें") } }
-    )
+        }
+    }
 }
 
 @Composable
 fun SelectField(label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .alpha(if (enabled) 1f else 0.52f),
+        shape = RoundedCornerShape(16.dp),
+        onClick = if (enabled) onClick else null
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -556,6 +665,7 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = { AppBar(if (khasraMode) "खसरा देखें" else "खतौनी (Real Time)", onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
@@ -698,7 +808,10 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                             itemsIndexed(filtered) { _, owner ->
-                                Card(Modifier.fillMaxWidth()) {
+                                GlassCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) {
                                     Row(
                                         Modifier.fillMaxWidth().padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -837,11 +950,39 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
 
     val owner = sheetOwner
     if (owner != null) {
-        ModalBottomSheet(onDismissRequest = { sheetOwner = null }) {
+        val g = LocalGlassPalette.current
+        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ModalBottomSheet(
+            onDismissRequest = { sheetOwner = null },
+            containerColor = Color.Transparent,
+            scrimColor = g.scrim,
+            tonalElevation = 0.dp,
+            shape = sheetShape,
+            dragHandle = null
+        ) {
             Column(
-                Modifier.fillMaxWidth().padding(16.dp).imePadding().verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(sheetShape)
+                    .background(
+                        Brush.verticalGradient(listOf(g.dialogTop, g.dialogBottom)),
+                        sheetShape
+                    )
+                    .border(
+                        width = 1.25.dp,
+                        brush = Brush.linearGradient(
+                            listOf(g.dialogBorderTop, g.dialogBorderBottom)
+                        ),
+                        shape = sheetShape
+                    )
+                    .padding(horizontal = 16.dp)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    GlassDragHandle()
+                }
                 Text(
                     "खातेदार विवरण: ${owner.name}",
                     fontSize = 18.sp, fontWeight = FontWeight.Bold
@@ -894,56 +1035,10 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
     }
 
     ror?.let { detail ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { ror = null },
-            title = { Text("खतौनी विवरण - खाता ${detail.khata}") },
-            text = {
-                Column(
-                    Modifier.imePadding().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("यूनीक कोड: ${detail.uniqueCode}", fontSize = 13.sp)
-                    if (detail.landTypes.isNotEmpty()) {
-                        Text("भूमि का प्रकार", fontWeight = FontWeight.Bold)
-                        detail.landTypes.forEach { Text(it, fontSize = 14.sp) }
-                    }
-                    if (detail.khasras.isNotEmpty()) {
-                        Text("गाटा/खसरा व क्षेत्रफल", fontWeight = FontWeight.Bold)
-                        detail.khasras.forEach { (khasra, area) ->
-                            Text("गाटा $khasra — $area हेक्टेयर", fontSize = 15.sp)
-                        }
-                    }
-                    if (detail.owners.isNotEmpty()) {
-                        Text("खातेदार", fontWeight = FontWeight.Bold)
-                        detail.owners.forEach { o ->
-                            Column {
-                                Text(
-                                    "${o.name}, पिता/पति: ${o.father}",
-                                    fontSize = 15.sp, fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "पता: ${o.address}" +
-                                        (if (o.share.isNotBlank() && o.share != "-") " • अंश: ${o.share}" else "") +
-                                        (if (o.hissa.isNotBlank()) " • क्षेत्रफल: ${o.hissa} हे." else ""),
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                    }
-                    if (detail.revenuePayable.isNotBlank()) {
-                        Text("भू-राजस्व देय: ₹${detail.revenuePayable}", fontSize = 15.sp)
-                    }
-                    if (detail.remarks.isNotEmpty()) {
-                        Text("टिप्पणी / आदेश", fontWeight = FontWeight.Bold)
-                        detail.remarks.forEach { Text(it, fontSize = 14.sp) }
-                    }
-                    Text(DISCLAIMER, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { ror = null }) { Text("बंद करें") }
-            },
-            dismissButton = {
+            title = { Text("खतौनी विवरण - खाता ${detail.khata}", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+            buttons = {
                 val record = rorRecord
                 if (record != null) {
                     OutlinedButton(
@@ -959,14 +1054,62 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
                             fontWeight = FontWeight.Bold, color = Color(0xFFC62828)
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
                 }
+                TextButton(onClick = { ror = null }) { Text("बंद करें") }
             }
-        )
+        ) {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("यूनीक कोड: ${detail.uniqueCode}", fontSize = 13.sp)
+                if (detail.landTypes.isNotEmpty()) {
+                    Text("भूमि का प्रकार", fontWeight = FontWeight.Bold)
+                    detail.landTypes.forEach { Text(it, fontSize = 14.sp) }
+                }
+                if (detail.khasras.isNotEmpty()) {
+                    Text("गाटा/खसरा व क्षेत्रफल", fontWeight = FontWeight.Bold)
+                    detail.khasras.forEach { (khasra, area) ->
+                        Text("गाटा $khasra — $area हेक्टेयर", fontSize = 15.sp)
+                    }
+                }
+                if (detail.owners.isNotEmpty()) {
+                    Text("खातेदार", fontWeight = FontWeight.Bold)
+                    detail.owners.forEach { o ->
+                        Column {
+                            Text(
+                                "${o.name}, पिता/पति: ${o.father}",
+                                fontSize = 15.sp, fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "पता: ${o.address}" +
+                                    (if (o.share.isNotBlank() && o.share != "-") " • अंश: ${o.share}" else "") +
+                                    (if (o.hissa.isNotBlank()) " • क्षेत्रफल: ${o.hissa} हे." else ""),
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+                if (detail.revenuePayable.isNotBlank()) {
+                    Text("भू-राजस्व देय: ₹${detail.revenuePayable}", fontSize = 15.sp)
+                }
+                if (detail.remarks.isNotEmpty()) {
+                    Text("टिप्पणी / आदेश", fontWeight = FontWeight.Bold)
+                    detail.remarks.forEach { Text(it, fontSize = 14.sp) }
+                }
+                Text(DISCLAIMER, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
 @Composable
 private fun LoadingOverlay(progressText: String?) {
+    val g = LocalGlassPalette.current
     var seconds by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -974,18 +1117,34 @@ private fun LoadingOverlay(progressText: String?) {
             seconds++
         }
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(Modifier.size(48.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when {
-                    progressText != null -> progressText
-                    seconds < 5 -> "लोड हो रहा है..."
-                    seconds < 15 -> "सर्वर धीमा है, कोशिश जारी है... (${seconds}s)"
-                    else -> "थोड़ा और इंतज़ार करें, सर्वर से जवाब आने में समय लग रहा है... (${seconds}s)"
-                }
-            )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(g.scrim),
+        contentAlignment = Alignment.Center
+    ) {
+        GlassCard(
+            shape = RoundedCornerShape(24.dp),
+            elevation = 12.dp,
+            modifier = Modifier.padding(horizontal = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator(Modifier.size(44.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    when {
+                        progressText != null -> progressText
+                        seconds < 5 -> "लोड हो रहा है..."
+                        seconds < 15 -> "सर्वर धीमा है, कोशिश जारी है... (${seconds}s)"
+                        else -> "थोड़ा और इंतज़ार करें, सर्वर से जवाब आने में समय लग रहा है... (${seconds}s)"
+                    },
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
@@ -998,7 +1157,10 @@ private fun RecordCard(
     originalPdfEnabled: Boolean = true,
     onView: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp)
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1040,7 +1202,10 @@ private fun RecordCard(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, onBack: () -> Unit) {
-    Scaffold(topBar = { AppBar(title, onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar(title, onBack) }
+    ) { padding ->
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(padding),
             factory = { ctx ->
@@ -1066,7 +1231,10 @@ private fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, o
 private fun ToolsScreen(onBack: () -> Unit) {
     var hectare by remember { mutableStateOf("") }
     val value = hectare.toDoubleOrNull()
-    Scaffold(topBar = { AppBar("क्षेत्रफल कैलकुलेटर / यूनिट कनवर्टर", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("क्षेत्रफल कैलकुलेटर / यूनिट कनवर्टर", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -1080,7 +1248,7 @@ private fun ToolsScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             if (value != null) {
-                Card(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("$value हेक्टेयर =", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Text("${value * 10000} वर्ग मीटर", fontSize = 16.sp)

@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,12 +26,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
+import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -50,7 +51,10 @@ import java.util.Locale
 @Composable
 fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     var srn by remember { mutableStateOf("") }
-    Scaffold(topBar = { AppBar("आय/जाति/निवास (Status)", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("आय/जाति/निवास (Status)", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -108,7 +112,10 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
     var district by remember { mutableStateOf<District?>(null) }
     var showPicker by remember { mutableStateOf(false) }
 
-    Scaffold(topBar = { AppBar("राजस्व अधिकारी संपर्क सूची", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("राजस्व अधिकारी संपर्क सूची", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -134,7 +141,7 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
 
             Spacer(Modifier.height(8.dp))
             Text("राज्य स्तर की सहायता", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Card(Modifier.fillMaxWidth()) {
+            GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("भूलेख कंप्यूटर सेल, राजस्व परिषद, लखनऊ", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("फोन: 0522-2217144", fontSize = 15.sp)
@@ -145,7 +152,7 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
                     }) { Text("फोन करें") }
                 }
             }
-            Card(Modifier.fillMaxWidth()) {
+            GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("वाद (RCCMS) सहायता", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("ईमेल: rccms-up@gov.in", fontSize = 15.sp)
@@ -271,7 +278,10 @@ fun CircleRateScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) ->
         }
     }
 
-    Scaffold(topBar = { AppBar("मूल्यांकन सूची (सर्कल रेट)", onBack) }) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { AppBar("मूल्यांकन सूची (सर्कल रेट)", onBack) }
+    ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -346,7 +356,7 @@ fun CircleRateScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) ->
                     for (doc in list) {
                         val docKey = "${doc.districtCode}|${doc.sroCode}|" +
                             "${doc.fromDate}|${doc.url}"
-                        Card(Modifier.fillMaxWidth()) {
+                        GlassCard(Modifier.fillMaxWidth()) {
                             Column(
                                 Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
