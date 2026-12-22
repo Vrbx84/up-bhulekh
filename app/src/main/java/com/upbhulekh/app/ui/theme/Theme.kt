@@ -68,6 +68,14 @@ enum class AppThemePreset(
         previewStart = Color(0xFF0F2027),
         previewEnd = Color(0xFF2CE6A8),
         forceDark = true
+    ),
+    FROST_DARK(
+        id = "frost_dark",
+        titleHi = "फ्रॉस्ट डार्क (ब्लर ग्लास)",
+        subtitleHi = "डार्क ब्लर बैकग्राउंड पर चमकदार लाइट लिक्विड ग्लास",
+        previewStart = Color(0xFF0B1020),
+        previewEnd = Color(0xFFE2E8F0),
+        forceDark = true
     );
 
     companion object {
@@ -192,6 +200,9 @@ private fun buildColorScheme(preset: AppThemePreset, dark: Boolean): ColorScheme
     AppThemePreset.MIDNIGHT -> buildDarkColorScheme(
         Color(0xFF4FFFB0), Color(0xFF38BDF8), Color(0xFFFCD34D), Color(0xFF0F3A2F)
     )
+    AppThemePreset.FROST_DARK -> buildDarkColorScheme(
+        Color(0xFFE2F1FF), Color(0xFF93C5FD), Color(0xFFCBD5E1), Color(0xFF1E293B)
+    )
 }
 
 private fun buildGlassPalette(preset: AppThemePreset, dark: Boolean): GlassPalette {
@@ -273,6 +284,47 @@ private fun buildGlassPalette(preset: AppThemePreset, dark: Boolean): GlassPalet
             bannerTintLight = Color(0xFF0D2824)
             bannerTintDark = Color(0xFF0D2824)
         }
+        AppThemePreset.FROST_DARK -> {
+            accent1 = Color(0xFF60A5FA)
+            accent2 = Color(0xFFA78BFA)
+            accent3 = Color(0xFF2DD4BF)
+            bgLightTop = Color(0xFF070B14)
+            bgLightMid = Color(0xFF0E1424)
+            bgLightBottom = Color(0xFF090D16)
+            bgDarkTop = Color(0xFF070B14)
+            bgDarkMid = Color(0xFF0E1424)
+            bgDarkBottom = Color(0xFF090D16)
+            bannerTintLight = Color(0xFF1E293B)
+            bannerTintDark = Color(0xFF1E293B)
+        }
+    }
+
+    if (preset == AppThemePreset.FROST_DARK) {
+        return GlassPalette(
+            isDark = true,
+            bgTop = bgDarkTop,
+            bgMid = bgDarkMid,
+            bgBottom = bgDarkBottom,
+            orb1 = accent1.copy(alpha = 0.42f),
+            orb2 = accent2.copy(alpha = 0.34f),
+            orb3 = accent3.copy(alpha = 0.28f),
+            cardTop = Color(0x47FFFFFF),
+            cardBottom = Color(0x22FFFFFF),
+            cardBorderTop = Color(0x99FFFFFF),
+            cardBorderBottom = Color(0x33FFFFFF),
+            bannerTop = Color(0x52FFFFFF),
+            bannerBottom = Color(0x2AFFFFFF),
+            bannerBorder = Color(0x99FFFFFF),
+            bannerContent = Color(0xFFFFFFFF),
+            dialogTop = Color(0xCC1E293B),
+            dialogBottom = Color(0xBA0F172A),
+            dialogBorderTop = Color(0xB3FFFFFF),
+            dialogBorderBottom = Color(0x44FFFFFF),
+            scrim = Color(0xA6000000),
+            fieldFill = Color(0x33FFFFFF),
+            fieldBorder = Color(0x66FFFFFF),
+            accentGlow = Color(0x5593C5FD)
+        )
     }
 
     return if (dark) {
