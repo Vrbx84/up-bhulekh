@@ -31,7 +31,8 @@ enum class AppThemePreset(
     val subtitleHi: String,
     val previewStart: Color,
     val previewEnd: Color,
-    val forceDark: Boolean = false
+    val forceDark: Boolean = false,
+    val forceLight: Boolean = false
 ) {
     EMERALD(
         id = "emerald",
@@ -75,6 +76,22 @@ enum class AppThemePreset(
         subtitleHi = "डार्क ब्लर बैकग्राउंड पर चमकदार लाइट लिक्विड ग्लास",
         previewStart = Color(0xFF0B1020),
         previewEnd = Color(0xFFE2E8F0),
+        forceDark = true
+    ),
+    CRYSTAL_LIGHT(
+        id = "crystal_light",
+        titleHi = "क्रिस्टल लाइट (लाइट ग्लास)",
+        subtitleHi = "साफ़ ब्राइट बैकग्राउंड पर प्योर ट्रांसपेरेंट लाइट लिक्विड ग्लास",
+        previewStart = Color(0xFFE0F2FE),
+        previewEnd = Color(0xFFFFFFFF),
+        forceLight = true
+    ),
+    OBSIDIAN_DARK(
+        id = "obsidian_dark",
+        titleHi = "ओब्सीडियन डार्क (डार्क ग्लास)",
+        subtitleHi = "स्लीक जेट-ब्लैक बैकग्राउंड पर स्मोकी डार्क लिक्विड ग्लास",
+        previewStart = Color(0xFF09090B),
+        previewEnd = Color(0xFF52525B),
         forceDark = true
     );
 
@@ -203,6 +220,12 @@ private fun buildColorScheme(preset: AppThemePreset, dark: Boolean): ColorScheme
     AppThemePreset.FROST_DARK -> buildDarkColorScheme(
         Color(0xFFE2F1FF), Color(0xFF93C5FD), Color(0xFFCBD5E1), Color(0xFF1E293B)
     )
+    AppThemePreset.CRYSTAL_LIGHT -> buildLightColorScheme(
+        Color(0xFF111827), Color(0xFF374151), Color(0xFF4B5563), Color(0xFFE5E7EB)
+    )
+    AppThemePreset.OBSIDIAN_DARK -> buildDarkColorScheme(
+        Color(0xFFFFFFFF), Color(0xFFA1A1AA), Color(0xFFD4D4D8), Color(0xFF27272A)
+    )
 }
 
 private fun buildGlassPalette(preset: AppThemePreset, dark: Boolean): GlassPalette {
@@ -297,6 +320,88 @@ private fun buildGlassPalette(preset: AppThemePreset, dark: Boolean): GlassPalet
             bannerTintLight = Color(0xFF1E293B)
             bannerTintDark = Color(0xFF1E293B)
         }
+        AppThemePreset.CRYSTAL_LIGHT -> {
+            accent1 = Color(0xFFE5E7EB)
+            accent2 = Color(0xFFF3F4F6)
+            accent3 = Color(0xFFD1D5DB)
+            bgLightTop = Color(0xFFFFFFFF)
+            bgLightMid = Color(0xFFF7F7F8)
+            bgLightBottom = Color(0xFFEEEEF0)
+            bgDarkTop = Color(0xFFFFFFFF)
+            bgDarkMid = Color(0xFFF7F7F8)
+            bgDarkBottom = Color(0xFFEEEEF0)
+            bannerTintLight = Color(0xFFFFFFFF)
+            bannerTintDark = Color(0xFFFFFFFF)
+        }
+        AppThemePreset.OBSIDIAN_DARK -> {
+            accent1 = Color(0xFF27272A)
+            accent2 = Color(0xFF18181B)
+            accent3 = Color(0xFF3F3F46)
+            bgLightTop = Color(0xFF000000)
+            bgLightMid = Color(0xFF050506)
+            bgLightBottom = Color(0xFF000000)
+            bgDarkTop = Color(0xFF000000)
+            bgDarkMid = Color(0xFF050506)
+            bgDarkBottom = Color(0xFF000000)
+            bannerTintLight = Color(0xFF111113)
+            bannerTintDark = Color(0xFF111113)
+        }
+    }
+
+    if (preset == AppThemePreset.CRYSTAL_LIGHT) {
+        return GlassPalette(
+            isDark = false,
+            bgTop = bgLightTop,
+            bgMid = bgLightMid,
+            bgBottom = bgLightBottom,
+            orb1 = accent1.copy(alpha = 0.40f),
+            orb2 = accent2.copy(alpha = 0.35f),
+            orb3 = accent3.copy(alpha = 0.30f),
+            cardTop = Color(0xE0FFFFFF),
+            cardBottom = Color(0xA8FFFFFF),
+            cardBorderTop = Color(0xFFFFFFFF),
+            cardBorderBottom = Color(0xB3D1D5DB),
+            bannerTop = Color(0xF0FFFFFF),
+            bannerBottom = Color(0xD6F4F4F5),
+            bannerBorder = Color(0xFFD4D4D8),
+            bannerContent = Color(0xFF111827),
+            dialogTop = Color(0xF7FFFFFF),
+            dialogBottom = Color(0xECF4F4F5),
+            dialogBorderTop = Color(0xFFFFFFFF),
+            dialogBorderBottom = Color(0xB3D4D4D8),
+            scrim = Color(0x4D000000),
+            fieldFill = Color(0xD9FFFFFF),
+            fieldBorder = Color(0x99A1A1AA),
+            accentGlow = Color(0x22000000)
+        )
+    }
+
+    if (preset == AppThemePreset.OBSIDIAN_DARK) {
+        return GlassPalette(
+            isDark = true,
+            bgTop = bgDarkTop,
+            bgMid = bgDarkMid,
+            bgBottom = bgDarkBottom,
+            orb1 = accent1.copy(alpha = 0.22f),
+            orb2 = accent2.copy(alpha = 0.18f),
+            orb3 = accent3.copy(alpha = 0.14f),
+            cardTop = Color(0x1EFFFFFF),
+            cardBottom = Color(0x0AFFFFFF),
+            cardBorderTop = Color(0x3DFFFFFF),
+            cardBorderBottom = Color(0x12FFFFFF),
+            bannerTop = Color(0xCC121214),
+            bannerBottom = Color(0xB3050506),
+            bannerBorder = Color(0x33FFFFFF),
+            bannerContent = Color(0xFFFFFFFF),
+            dialogTop = Color(0xF0121214),
+            dialogBottom = Color(0xEB050506),
+            dialogBorderTop = Color(0x4DFFFFFF),
+            dialogBorderBottom = Color(0x1AFFFFFF),
+            scrim = Color(0xBF000000),
+            fieldFill = Color(0x17FFFFFF),
+            fieldBorder = Color(0x33FFFFFF),
+            accentGlow = Color(0x22FFFFFF)
+        )
     }
 
     if (preset == AppThemePreset.FROST_DARK) {
@@ -388,7 +493,11 @@ fun UPBhulekhTheme(
     systemDark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val effectiveDark = themePreset.forceDark || systemDark
+    val effectiveDark = when {
+        themePreset.forceDark -> true
+        themePreset.forceLight -> false
+        else -> systemDark
+    }
     val colorScheme = buildColorScheme(themePreset, effectiveDark)
     val glass = buildGlassPalette(themePreset, effectiveDark)
 
