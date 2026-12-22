@@ -97,13 +97,13 @@ enum class AppThemePreset(
 
     companion object {
         fun fromId(id: String?): AppThemePreset =
-            entries.firstOrNull { it.id == id } ?: EMERALD
+            entries.firstOrNull { it.id == id } ?: OBSIDIAN_DARK
     }
 }
 
 fun loadSavedTheme(context: Context): AppThemePreset {
     val id = context.getSharedPreferences("bhulekh", Context.MODE_PRIVATE)
-        .getString("glass_theme", AppThemePreset.EMERALD.id)
+        .getString("glass_theme", AppThemePreset.OBSIDIAN_DARK.id)
     return AppThemePreset.fromId(id)
 }
 
@@ -140,7 +140,7 @@ data class GlassPalette(
 )
 
 val LocalGlassPalette = staticCompositionLocalOf {
-    buildGlassPalette(AppThemePreset.EMERALD, dark = false)
+    buildGlassPalette(AppThemePreset.OBSIDIAN_DARK, dark = true)
 }
 
 private fun buildLightColorScheme(primary: Color, secondary: Color, tertiary: Color, container: Color): ColorScheme =
@@ -489,7 +489,7 @@ private fun buildGlassPalette(preset: AppThemePreset, dark: Boolean): GlassPalet
 
 @Composable
 fun UPBhulekhTheme(
-    themePreset: AppThemePreset = AppThemePreset.EMERALD,
+    themePreset: AppThemePreset = AppThemePreset.OBSIDIAN_DARK,
     systemDark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
