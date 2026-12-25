@@ -115,6 +115,7 @@ private sealed class Screen {
     object SavedPdfs : Screen()
     object Officers : Screen()
     object EdistrictStatus : Screen()
+    object Varasat : Screen()
     object CircleRate : Screen()
     object Registry : Screen()
     data class Vaad(val mode: Int) : Screen()
@@ -160,6 +161,10 @@ class MainActivity : ComponentActivity() {
                             onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
                         )
                         is Screen.EdistrictStatus -> EdistrictStatusScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
+                        )
+                        is Screen.Varasat -> VarasatScreen(
                             onBack = { screen = Screen.Home },
                             onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
                         )
@@ -282,7 +287,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             },
             HomeItem("खारिज दाखिल/वाद देखें", "गाटा द्वारा वाद खोजें") { Screen.Vaad(1) },
             HomeItem("वरासत स्थिति", "आवेदन संख्या से स्थिति देखें") {
-                Screen.Web("वरासत स्थिति", "https://rccms.up.gov.in/Varasat/searchApplication")
+                Screen.Varasat
             },
             HomeItem("जमीन की रजिस्ट्री देखें", "जिला/SRO/ग्राम चुनकर रजिस्ट्री सूची देखें") {
                 Screen.Registry

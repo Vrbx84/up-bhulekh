@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!--
+        rccms.up.gov.in uses Let's Encrypt Generation Y (YR2 -> ISRG Root YR).
+        Some Android devices and older trust stores do not yet include ISRG Root YR,
+        causing "unable to get local issuer certificate". Trust the official public
+        ISRG Root YR root strictly for rccms.up.gov.in while keeping full TLS checks.
+    -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">rccms.up.gov.in</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_yr" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
