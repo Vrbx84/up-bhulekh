@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upbhulekh.app.data.HindiMatcher
 import com.upbhulekh.app.data.NakshaApi
 import com.upbhulekh.app.data.NakshaPlace
 import com.upbhulekh.app.ui.theme.GlassCard
@@ -49,7 +50,13 @@ import kotlinx.coroutines.launch
  * plot info (खाता, क्षेत्रफल, खातेदार) in-app, no website needed.
  */
 @Composable
-fun NakshaScreen(onBack: () -> Unit) {
+fun NakshaScreen(
+    initialDistrictName: String? = null,
+    initialTehsilName: String? = null,
+    initialVillageName: String? = null,
+    initialGata: String? = null,
+    onBack: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     val session = remember { NakshaApi.Session() }
 
@@ -59,7 +66,7 @@ fun NakshaScreen(onBack: () -> Unit) {
     var district by remember { mutableStateOf<NakshaPlace?>(null) }
     var tehsil by remember { mutableStateOf<NakshaPlace?>(null) }
     var village by remember { mutableStateOf<NakshaPlace?>(null) }
-    var gataNo by remember { mutableStateOf("") }
+    var gataNo by remember { mutableStateOf(initialGata.orEmpty()) }
     var picker by remember { mutableStateOf<String?>(null) }
 
     var loading by remember { mutableStateOf(false) }
@@ -82,10 +89,31 @@ fun NakshaScreen(onBack: () -> Unit) {
         }
     }
 
+    fun bestNakshaMatch(list: List<NakshaPlace>, target: String?): NakshaPlace? {
+        val q = target?.trim().orEmpty()
+        if (q.isEmpty()) return null
+        return list.maxByOrNull { HindiMatcher.matchScore(q, it.name, it.nameEn) }
+            ?.takeIf { HindiMatcher.matchScore(q, it.name, it.nameEn) >= 65 }
+    }
+
     LaunchedEffect(Unit) {
         if (districts.isEmpty()) {
             run("जिला सूची लोड हो रही है...") {
                 districts = session.levelValues(1, "")
+                val d = bestNakshaMatch(districts, initialDistrictName)
+                if (d != null) {
+                    district = d
+                    tehsils = session.levelValues(2, d.code)
+                    val t = bestNakshaMatch(tehsils, initialTehsilName)
+                    if (t != null) {
+                        tehsil = t
+                        villages = session.levelValues(3, "${d.code},${t.code}")
+                        val v = bestNakshaMatch(villages, initialVillageName)
+                        if (v != null) {
+                            village = v
+                        }
+                    }
+                }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.upbhulekh.app.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,21 +19,32 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upbhulekh.app.data.AppStore
+import com.upbhulekh.app.data.UpdateInfo
 import com.upbhulekh.app.ui.theme.AppThemePreset
 import com.upbhulekh.app.ui.theme.GlassCard
 import com.upbhulekh.app.ui.theme.LocalGlassPalette
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -40,6 +53,11 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val g = LocalGlassPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var checking by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { AppBar("सेटिंग / थीम", onBack) }
@@ -160,7 +178,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "उत्तर प्रदेश भूलेख (Unofficial App) • लिक्विड ग्लास UI",
+                        "उत्तर प्रदेश भूलेख (Unofficial App) • वर्ज़न ${AppStore.currentVersionName(context)}",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -169,6 +187,33 @@ fun SettingsScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        enabled = !checking,
+                        onClick = {
+                            scope.launch {
+                                checking = true
+                                updateStatus = "अपडेट जांच रहे हैं..."
+                                val info = AppStore.checkForAppUpdate()
+                                val currentCode = AppStore.currentVersionCode(context)
+                                checking = false
+                                updateInfo = info
+                                updateStatus = when {
+                                    info == null -> "अपडेट चेक नहीं हो सका।"
+                                    info.buildNumber > currentCode -> "नया अपडेट उपलब्ध: ${info.tagName}"
+                                    else -> "आप नवीनतम वर्ज़न पर हैं।"
+                                }
+                            }
+                        }
+                    ) { Text(if (checking) "जांच..." else "अपडेट चेक करें") }
+                    updateStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
+                    val latest = updateInfo
+                    if (latest != null && latest.buildNumber > AppStore.currentVersionCode(context)) {
+                        TextButton(onClick = {
+                            val url = latest.apkDownloadUrl ?: latest.releaseUrl
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }) { Text("APK डाउनलोड करें (${latest.tagName})") }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))

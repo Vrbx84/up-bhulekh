@@ -148,10 +148,14 @@ private fun saveRegistryCache(context: Context, key: String, rows: List<Registry
  * portal; the user solves the portal captcha in-app.
  */
 @Composable
-fun RegistryScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) -> Unit) {
+fun RegistryScreen(
+    initialDistrict: District? = null,
+    onBack: () -> Unit,
+    onOpenWeb: (String, String, String?) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var district by remember { mutableStateOf<District?>(null) }
+    var district by remember { mutableStateOf<District?>(initialDistrict) }
     var sros by remember { mutableStateOf<List<SroOffice>>(emptyList()) }
     var sro by remember { mutableStateOf<SroOffice?>(null) }
     var villages by remember { mutableStateOf<List<IgrsVillage>>(emptyList()) }
@@ -171,6 +175,21 @@ fun RegistryScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) -> U
     var session by remember { mutableStateOf<IgrsApi.Session?>(null) }
     var captchaImage by remember { mutableStateOf<ByteArray?>(null) }
     var captcha by remember { mutableStateOf("") }
+
+    LaunchedEffect(initialDistrict) {
+        val d = initialDistrict ?: return@LaunchedEffect
+        if (sros.isEmpty()) {
+            loading = true
+            error = null
+            try {
+                sros = IgrsApi.sroList(d.code)
+            } catch (_: Exception) {
+                error = "SRO सूची नहीं मिली।"
+            } finally {
+                loading = false
+            }
+        }
+    }
 
     // The portal builds its session step by step (district -> SRO ->
     // village) and only then shows a captcha, so fetch the captcha

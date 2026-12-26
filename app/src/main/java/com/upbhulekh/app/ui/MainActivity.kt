@@ -2,7 +2,11 @@ package com.upbhulekh.app.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -75,12 +79,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.upbhulekh.app.R
+import com.upbhulekh.app.data.AppStore
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
+import com.upbhulekh.app.data.HindiMatcher
 import com.upbhulekh.app.data.Owner
 import com.upbhulekh.app.data.RecordRow
 import com.upbhulekh.app.data.RorDetail
 import com.upbhulekh.app.data.Tehsil
+import com.upbhulekh.app.data.UpdateInfo
 import com.upbhulekh.app.data.Village
 import com.upbhulekh.app.ui.theme.GlassBackdrop
 import com.upbhulekh.app.ui.theme.GlassBannerSurface
@@ -117,9 +124,23 @@ private sealed class Screen {
     object EdistrictStatus : Screen()
     object Varasat : Screen()
     object CircleRate : Screen()
-    object Registry : Screen()
-    data class Vaad(val mode: Int) : Screen()
-    object Naksha : Screen()
+    data class Registry(val district: District? = null) : Screen()
+    data class Vaad(
+        val mode: Int,
+        val gata: String? = null,
+        val partyName: String? = null,
+        val districtName: String? = null,
+        val tehsilName: String? = null,
+        val parganaName: String? = null,
+        val villageName: String? = null
+    ) : Screen()
+    data class Naksha(
+        val districtName: String? = null,
+        val tehsilName: String? = null,
+        val villageName: String? = null,
+        val gata: String? = null
+    ) : Screen()
+    object Monitor : Screen()
     object Settings : Screen()
 }
 
@@ -137,9 +158,12 @@ class MainActivity : ComponentActivity() {
             UPBhulekhTheme(themePreset = currentTheme) {
                 GlassBackdrop {
                     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+                    var pendingSearch by remember { mutableStateOf<Triple<String, District?, Pair<Tehsil?, Village?>>?>(null) }
                     BackHandler(enabled = screen !is Screen.Home) { screen = Screen.Home }
                     when (val s = screen) {
                         is Screen.Home -> HomeScreen(
+                            pendingSearch = pendingSearch,
+                            onClearPendingSearch = { pendingSearch = null },
                             onOpen = { screen = it }
                         )
                         is Screen.Khatauni -> KhatauniScreen(
@@ -153,6 +177,7 @@ class MainActivity : ComponentActivity() {
                             onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
                         )
                         is Screen.Registry -> RegistryScreen(
+                            initialDistrict = s.district,
                             onBack = { screen = Screen.Home },
                             onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
                         )
@@ -168,8 +193,30 @@ class MainActivity : ComponentActivity() {
                             onBack = { screen = Screen.Home },
                             onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
                         )
-                        is Screen.Vaad -> VaadScreen(s.mode) { screen = Screen.Home }
-                        is Screen.Naksha -> NakshaScreen { screen = Screen.Home }
+                        is Screen.Vaad -> VaadScreen(
+                            initialMode = s.mode,
+                            initialGata = s.gata,
+                            initialPartyName = s.partyName,
+                            initialDistrictName = s.districtName,
+                            initialTehsilName = s.tehsilName,
+                            initialParganaName = s.parganaName,
+                            initialVillageName = s.villageName,
+                            onBack = { screen = Screen.Home }
+                        )
+                        is Screen.Naksha -> NakshaScreen(
+                            initialDistrictName = s.districtName,
+                            initialTehsilName = s.tehsilName,
+                            initialVillageName = s.villageName,
+                            initialGata = s.gata,
+                            onBack = { screen = Screen.Home }
+                        )
+                        is Screen.Monitor -> MonitorDashboardScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenSearch = { q, d, t, v ->
+                                pendingSearch = Triple(q, d, t to v)
+                                screen = Screen.Home
+                            }
+                        )
                         is Screen.Web -> WebScreen(s.title, s.url, s.jsAfterLoad) { screen = Screen.Home }
                         is Screen.Tools -> ToolsScreen { screen = Screen.Home }
                         is Screen.Settings -> SettingsScreen(
@@ -191,6 +238,7 @@ class MainActivity : ComponentActivity() {
 fun AppBar(
     title: String,
     onBack: (() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null
 ) {
     val g = LocalGlassPalette.current
@@ -231,6 +279,16 @@ fun AppBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            if (onSearch != null) {
+                TextButton(onClick = onSearch) {
+                    Text(
+                        "खोज",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = g.bannerContent
+                    )
+                }
+            }
             if (onSettings != null) {
                 IconButton(
                     onClick = onSettings,
@@ -251,10 +309,47 @@ fun AppBar(
 private data class HomeItem(val title: String, val subtitle: String, val action: () -> Screen)
 
 @Composable
-private fun HomeScreen(onOpen: (Screen) -> Unit) {
+private fun HomeScreen(
+    pendingSearch: Triple<String, District?, Pair<Tehsil?, Village?>>? = null,
+    onClearPendingSearch: () -> Unit = {},
+    onOpen: (Screen) -> Unit
+) {
     val context = LocalContext.current
     val recent = remember { loadRecent(context) }
-    // Warm the cache for the last village so opening it feels instant.
+    var searchText by remember { mutableStateOf("") }
+    var showSearchPopup by remember { mutableStateOf(false) }
+    var popupQuery by remember { mutableStateOf("") }
+    var popupDistrict by remember { mutableStateOf<District?>(null) }
+    var popupTehsil by remember { mutableStateOf<Tehsil?>(null) }
+    var popupVillage by remember { mutableStateOf<Village?>(null) }
+    var favVillages by remember { mutableStateOf(AppStore.loadFavoriteVillages(context)) }
+    var favOwners by remember { mutableStateOf(AppStore.loadFavoriteOwners(context)) }
+    var alertCount by remember { mutableStateOf(AppStore.loadMonitored(context).count { it.lastChanges.isNotEmpty() }) }
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    fun refreshPins() {
+        favVillages = AppStore.loadFavoriteVillages(context)
+        favOwners = AppStore.loadFavoriteOwners(context)
+        alertCount = AppStore.loadMonitored(context).count { it.lastChanges.isNotEmpty() }
+    }
+
+    LaunchedEffect(pendingSearch) {
+        if (pendingSearch != null) {
+            popupQuery = pendingSearch.first
+            popupDistrict = pendingSearch.second
+            popupTehsil = pendingSearch.third.first
+            popupVillage = pendingSearch.third.second
+            showSearchPopup = true
+            onClearPendingSearch()
+        }
+    }
+    LaunchedEffect(Unit) {
+        val currentCode = AppStore.currentVersionCode(context)
+        val info = AppStore.checkForAppUpdate()
+        if (info != null && currentCode > 0 && info.buildNumber > currentCode) {
+            updateInfo = info
+        }
+    }
     LaunchedEffect(recent) {
         recent?.let {
             BhulekhApi.prefetchOwners(it.district.code, it.village.code)
@@ -270,11 +365,14 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 if (recent != null) "अंतिम: ${recent.village.hindi} (${recent.tehsil.hindi})"
                 else "अभी कोई ग्राम नहीं देखा"
             ) { Screen.Khatauni(recent) },
-            HomeItem("खतौनी Monitor", "रियल टाइम खतौनी देखें") { Screen.Khatauni() }
+            HomeItem(
+                if (alertCount > 0) "खतौनी मॉनिटर ($alertCount)" else "खतौनी मॉनिटर",
+                "पिन ग्राम/खातेदार व बदलाव जांच"
+            ) { Screen.Monitor }
         ),
         "भू-नक्शा" to listOf(
-            HomeItem("नक्शा देखें", "गाटा नक्शा व जानकारी") { Screen.Naksha },
-            HomeItem("भू-नक्शा", "ग्राम/गाटा चुनकर नक्शा देखें") { Screen.Naksha }
+            HomeItem("नक्शा देखें", "गाटा नक्शा व जानकारी") { Screen.Naksha() },
+            HomeItem("भू-नक्शा", "ग्राम/गाटा चुनकर नक्शा देखें") { Screen.Naksha() }
         ),
         "वाद देखें" to listOf(
             HomeItem("वाद स्थिति देखें", "कंप्यूटरीकृत वाद संख्या से") { Screen.Vaad(0) },
@@ -290,7 +388,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 Screen.Varasat
             },
             HomeItem("जमीन की रजिस्ट्री देखें", "जिला/SRO/ग्राम चुनकर रजिस्ट्री सूची देखें") {
-                Screen.Registry
+                Screen.Registry()
             },
             HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें") {
                 Screen.EdistrictStatus
@@ -315,6 +413,11 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         topBar = {
             AppBar(
                 title = "उत्तर प्रदेश भूलेख (Unofficial)",
+                onSearch = {
+                    popupQuery = searchText.trim()
+                    popupDistrict = null; popupTehsil = null; popupVillage = null
+                    showSearchPopup = true
+                },
                 onSettings = { onOpen(Screen.Settings) }
             )
         }
@@ -323,6 +426,84 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            updateInfo?.let { info ->
+                item {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        onClick = {
+                            val url = info.apkDownloadUrl ?: info.releaseUrl
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "नया अपडेट उपलब्ध: ${info.tagName}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text("डाउनलोड →", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = searchText,
+                                onValueChange = { searchText = it },
+                                label = { Text("नाम खोजें") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(onClick = {
+                                popupQuery = searchText.trim()
+                                popupDistrict = null; popupTehsil = null; popupVillage = null
+                                showSearchPopup = true
+                            }) {
+                                Text("खोजें", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (favVillages.isNotEmpty() || favOwners.isNotEmpty()) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                favVillages.take(2).forEach { fv ->
+                                    OutlinedButton(onClick = {
+                                        popupQuery = ""
+                                        popupDistrict = fv.district
+                                        popupTehsil = fv.tehsil
+                                        popupVillage = fv.village
+                                        showSearchPopup = true
+                                    }) { Text("★ ${fv.village.hindi}", fontSize = 11.5.sp) }
+                                }
+                                favOwners.take(1).forEach { fo ->
+                                    OutlinedButton(onClick = {
+                                        popupQuery = fo.name
+                                        popupDistrict = fo.district
+                                        popupTehsil = fo.tehsil
+                                        popupVillage = fo.village
+                                        showSearchPopup = true
+                                    }) { Text("★ ${fo.name}", fontSize = 11.5.sp) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             for ((section, items) in sections) {
                 item {
                     Text(
@@ -369,6 +550,20 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 )
             }
         }
+    }
+    if (showSearchPopup) {
+        GlobalSearchPopup(
+            initialQuery = popupQuery,
+            initialDistrict = popupDistrict,
+            initialTehsil = popupTehsil,
+            initialVillage = popupVillage,
+            onDismiss = { showSearchPopup = false; refreshPins() },
+            onOpenOfficialWeb = { title, url, js -> onOpen(Screen.Web(title, url, js)) },
+            onOpenNaksha = { d, t, v, g -> onOpen(Screen.Naksha(d, t, v, g)) },
+            onOpenVaadGata = { d, t, pg, v, g -> onOpen(Screen.Vaad(1, gata = g, districtName = d, tehsilName = t, parganaName = pg, villageName = v)) },
+            onOpenVaadParty = { name -> onOpen(Screen.Vaad(2, partyName = name)) },
+            onOpenRegistry = { d -> onOpen(Screen.Registry(d)) }
+        )
     }
 }
 
@@ -420,7 +615,7 @@ fun <T> PickerDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = if (query.isBlank()) items
-    else items.filter { label(it).contains(query.trim(), ignoreCase = true) }
+    else items.filter { HindiMatcher.matches(query.trim(), label(it)) }
     GlassDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 19.sp) },
@@ -809,8 +1004,8 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
                                 )
                             }
                             val filtered = list.filter {
-                                (nameFilter.isBlank() || it.name.contains(nameFilter.trim())) &&
-                                    (fatherFilter.isBlank() || it.father.contains(fatherFilter.trim()))
+                                (nameFilter.isBlank() || HindiMatcher.matches(nameFilter.trim(), it.name, it.father)) &&
+                                    (fatherFilter.isBlank() || HindiMatcher.matches(fatherFilter.trim(), it.father))
                             }
                             Text("दिख रहे हैं: ${filtered.size}", fontSize = 13.sp)
                             LazyColumn(
@@ -1121,6 +1316,16 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
 private fun LoadingOverlay(progressText: String?) {
     val g = LocalGlassPalette.current
     var seconds by remember { mutableStateOf(0) }
+    LaunchedEffect(pendingSearch) {
+        if (pendingSearch != null) {
+            popupQuery = pendingSearch.first
+            popupDistrict = pendingSearch.second
+            popupTehsil = pendingSearch.third.first
+            popupVillage = pendingSearch.third.second
+            showSearchPopup = true
+            onClearPendingSearch()
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
@@ -1212,14 +1417,51 @@ private fun RecordCard(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { AppBar(title, onBack) }
+        topBar = {
+            val g = LocalGlassPalette.current
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                GlassBannerSurface(
+                    modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                        Text("←", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    }
+                    Text(
+                        text = title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = g.bannerContent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        val wv = webViewRef ?: return@TextButton
+                        val pm = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+                        val adapter = wv.createPrintDocumentAdapter(title)
+                        pm.print(title, adapter, PrintAttributes.Builder().build())
+                    }) {
+                        Text("PDF/प्रिंट", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    }
+                }
+            }
+        }
     ) { padding ->
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(padding),
             factory = { ctx ->
                 WebView(ctx).apply {
+                    webViewRef = this
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.loadWithOverviewMode = true

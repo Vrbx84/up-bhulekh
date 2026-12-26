@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upbhulekh.app.data.HindiMatcher
 import com.upbhulekh.app.data.VaadApi
 import com.upbhulekh.app.data.VaadDetail
 import com.upbhulekh.app.data.VaadOption
@@ -57,7 +58,16 @@ private val VAAD_MODES = listOf(
  * Result rows open the full case detail in-app.
  */
 @Composable
-fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
+fun VaadScreen(
+    initialMode: Int,
+    initialGata: String? = null,
+    initialPartyName: String? = null,
+    initialDistrictName: String? = null,
+    initialTehsilName: String? = null,
+    initialParganaName: String? = null,
+    initialVillageName: String? = null,
+    onBack: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(initialMode) }
     var loading by remember { mutableStateOf(false) }
@@ -85,7 +95,7 @@ fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
     var gTehsil by remember { mutableStateOf<VaadOption?>(null) }
     var gPargana by remember { mutableStateOf<VaadOption?>(null) }
     var gVillage by remember { mutableStateOf<VaadOption?>(null) }
-    var gataNo by remember { mutableStateOf("") }
+    var gataNo by remember { mutableStateOf(initialGata.orEmpty()) }
 
     // --- party mode ---
     var pLevel by remember { mutableStateOf("3") } // तहसील स्तर
@@ -100,7 +110,7 @@ fun VaadScreen(initialMode: Int, onBack: () -> Unit) {
     var petType by remember { mutableStateOf("P") } // P=वादी, R=प्रतिवादी
     var pYears by remember { mutableStateOf<List<VaadOption>>(emptyList()) }
     var pYear by remember { mutableStateOf(VaadOption("0", "सभी वर्ष")) }
-    var partyName by remember { mutableStateOf("") }
+    var partyName by remember { mutableStateOf(initialPartyName.orEmpty()) }
 
     fun run(
         text: String = "लोड हो रहा है...",

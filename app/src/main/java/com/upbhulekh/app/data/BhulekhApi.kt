@@ -558,17 +558,17 @@ object BhulekhApi {
         }
     }
 
-    /** Search by gata/khasra number. */
+    /** Search by gata/khasra number (disk-cached for offline backup). */
     suspend fun searchByGata(districtCode: String, villageCode: String, gata: String): List<RecordRow> =
         parseRecords(
             cachedCall(
                 "/uniqueCode",
                 mapOf("villageCodeCensus" to villageCode, "khataNumber" to gata.trim(), "eDCC" to districtCode),
-                HOUR, HOUR, disk = false
+                2 * HOUR, 30 * DAY, disk = true
             )
         )
 
-    /** Search by khata number (portal pads it to 5 digits). */
+    /** Search by khata number (portal pads it to 5 digits; disk-cached). */
     suspend fun searchByKhata(districtCode: String, villageCode: String, khata: String): List<RecordRow> =
         parseRecords(
             cachedCall(
@@ -578,17 +578,17 @@ object BhulekhApi {
                     "khataNumber" to khata.trim().padStart(5, '0'),
                     "districtCode" to districtCode
                 ),
-                HOUR, HOUR, disk = false
+                2 * HOUR, 30 * DAY, disk = true
             )
         )
 
-    /** Search by owner name (partial Hindi name works). */
+    /** Search by owner name (partial Hindi name works; disk-cached). */
     suspend fun searchByName(districtCode: String, villageCode: String, name: String): List<RecordRow> =
         parseRecords(
             cachedCall(
                 "/uniqueCoden",
                 mapOf("villageCode" to villageCode, "name" to name.trim(), "districtCode" to districtCode),
-                HOUR, HOUR, disk = false
+                2 * HOUR, 30 * DAY, disk = true
             )
         )
 
@@ -607,32 +607,35 @@ object BhulekhApi {
         }
     }
 
-    /** All gata records of one owner in the village (bottom-sheet list). */
+    /** All gata records of one owner in the village (disk-cached offline backup). */
     suspend fun ownerRecords(districtCode: String, villageCode: String, ownerName: String): List<RecordRow> =
         parseRecords(
             cachedCall(
                 "/getOwnerDetails",
                 mapOf("ownerName" to ownerName, "villageCode" to villageCode, "districtCode" to districtCode),
-                HOUR, HOUR, disk = false
+                2 * HOUR, 30 * DAY, disk = true
             )
         )
 
-    /** Full khatauni (ROR) detail for one khata / unique code. */
+    /** Full khatauni (ROR) detail for one khata / unique code (disk-cached + optional forceRefresh). */
     suspend fun rorDetail(
         districtCode: String, tehsilCode: String, villageCode: String,
-        khata: String, uniqueCode: String
+        khata: String, uniqueCode: String,
+        forceRefresh: Boolean = false
     ): RorDetail {
-        val obj = JSONObject(
-            cachedCall(
-                "/ror",
-                mapOf(
-                    "tehsilCode" to tehsilCode, "villageCode" to villageCode,
-                    "khataNumber" to khata, "uniqueCode" to uniqueCode,
-                    "districtCode" to districtCode
-                ),
-                HOUR, HOUR, disk = false
-            )
+        val fields = mapOf(
+            "tehsilCode" to tehsilCode, "villageCode" to villageCode,
+            "khataNumber" to khata, "uniqueCode" to uniqueCode,
+            "districtCode" to districtCode
         )
+        val raw = if (forceRefresh) {
+            val fresh = call("/ror", fields)
+            writeCache(requestKey("/ror", fields), fresh, true)
+            fresh
+        } else {
+            cachedCall("/ror", fields, 2 * HOUR, 30 * DAY, disk = true)
+        }
+        val obj = JSONObject(raw)
         val khasras = mutableListOf<Pair<String, String>>()
         val khasraDetails = mutableListOf<RorKhasra>()
         obj.optJSONArray("khasra")?.let { arr ->
