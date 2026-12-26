@@ -595,7 +595,7 @@ fun GlobalSearchPopup(
                                             Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .border(0.8.dp, g.cardBorderTop.copy(alpha = 0.35), RoundedCornerShape(10.dp))
+                                                .border(0.8.dp, g.cardBorderTop.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                                                 .padding(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {

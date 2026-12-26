@@ -1316,16 +1316,6 @@ private fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack:
 private fun LoadingOverlay(progressText: String?) {
     val g = LocalGlassPalette.current
     var seconds by remember { mutableStateOf(0) }
-    LaunchedEffect(pendingSearch) {
-        if (pendingSearch != null) {
-            popupQuery = pendingSearch.first
-            popupDistrict = pendingSearch.second
-            popupTehsil = pendingSearch.third.first
-            popupVillage = pendingSearch.third.second
-            showSearchPopup = true
-            onClearPendingSearch()
-        }
-    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
