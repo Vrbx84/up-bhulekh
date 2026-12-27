@@ -116,6 +116,14 @@ class MainActivity : ComponentActivity() {
                             onBack = { pop() },
                             onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
                         )
+                        is Screen.Ecourts -> EcourtsScreen(
+                            onBack = { pop() },
+                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                        )
+                        is Screen.Ncert -> NcertScreen(
+                            onBack = { pop() },
+                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                        )
                         is Screen.EdistrictStatus -> EdistrictStatusScreen(
                             onBack = { pop() },
                             onOpenWeb = { title, url -> push(Screen.Web(title, url)) }

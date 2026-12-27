@@ -33,6 +33,8 @@ sealed class Screen {
     object PostalPin : Screen()
     object Ifsc : Screen()
     object UpPolice : Screen()
+    object Ecourts : Screen()
+    object Ncert : Screen()
     data class Registry(val district: District? = null) : Screen()
     data class Vaad(
         val mode: Int,
@@ -126,6 +128,8 @@ object ScreenStackSerializer {
                 is Screen.PostalPin -> o.put("t", "postal_pin")
                 is Screen.Ifsc -> o.put("t", "ifsc")
                 is Screen.UpPolice -> o.put("t", "up_police")
+                is Screen.Ecourts -> o.put("t", "ecourts")
+                is Screen.Ncert -> o.put("t", "ncert")
                 is Screen.Registry -> {
                     o.put("t", "registry")
                     s.district?.let { o.put("d", encodeDistrict(it)) }
@@ -194,6 +198,8 @@ object ScreenStackSerializer {
                     "postal_pin" -> Screen.PostalPin
                     "ifsc" -> Screen.Ifsc
                     "up_police" -> Screen.UpPolice
+                    "ecourts" -> Screen.Ecourts
+                    "ncert" -> Screen.Ncert
                     "registry" -> Screen.Registry(decodeDistrict(o.optJSONObject("d")))
                     "vaad" -> Screen.Vaad(
                         mode = o.optInt("m", 0),

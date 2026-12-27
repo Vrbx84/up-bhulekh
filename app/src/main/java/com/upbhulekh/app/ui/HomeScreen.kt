@@ -216,8 +216,8 @@ internal fun HomeScreen(
             sections = listOf(
                 "शिकायत व प्रमाण-पत्र" to listOf(
                     HomeItem("जनसुनवाई / IGRS", "शिकायत संख्या व मोबाइल से स्थिति", PortalMode.NATIVE) { Screen.Jansunwai },
-                    HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें", PortalMode.WEB) { Screen.EdistrictStatus },
-                    HomeItem("राजस्व अधिकारी संपर्क", "जिला चुनकर संपर्क सूची देखें", PortalMode.WEB) { Screen.Officers },
+                    HomeItem("आय/जाति/निवास (Status)", "SRN स्थिति, 8 चरण व हेल्पलाइन", PortalMode.WEB) { Screen.EdistrictStatus },
+                    HomeItem("राजस्व अधिकारी संपर्क", "जिला अधिकारी कॉल/ईमेल व ऑफलाइन कैश", PortalMode.NATIVE) { Screen.Officers },
                     HomeItem("eDistrict / eSathi UP", "आय, जाति, निवास सेवाएं (वेब)", PortalMode.WEB) {
                         Screen.Web("eDistrict / eSathi UP", "https://edistrict.up.gov.in/")
                     }
@@ -248,8 +248,8 @@ internal fun HomeScreen(
                     }
                 ),
                 "न्यायालय व पुलिस" to listOf(
-                    HomeItem("eCourts ज़िला न्यायालय", "CNR / केस स्थिति (District Court)", PortalMode.WEB) {
-                        Screen.Web("eCourts ज़िला न्यायालय", "https://services.ecourts.gov.in/ecourtindia_v6/")
+                    HomeItem("eCourts ज़िला न्यायालय", "16-अंकीय CNR स्थिति व कैप्चा", PortalMode.HYBRID) {
+                        Screen.Ecourts
                     },
                     HomeItem("UP पुलिस जनहित सेवाएं", "112/1090 हेल्पलाइन, e-FIR व सत्यापन", PortalMode.HYBRID) {
                         Screen.UpPolice
@@ -326,8 +326,8 @@ internal fun HomeScreen(
                     HomeItem("राष्ट्रीय छात्रवृत्ति (NSP)", "केंद्रीय छात्रवृत्ति आवेदन पोर्टल", PortalMode.WEB) {
                         Screen.Web("National Scholarship", "https://scholarships.gov.in/")
                     },
-                    HomeItem("NCERT किताबें", "कक्षा 1 से 12 तक मुफ्त PDF किताबें", PortalMode.WEB) {
-                        Screen.Web("NCERT", "https://ncert.nic.in/")
+                    HomeItem("NCERT किताबें", "कक्षा 1–12 अध्याय PDF (ncert.nic.in)", PortalMode.NATIVE) {
+                        Screen.Ncert
                     },
                     HomeItem("DIKSHA ई-लर्निंग", "सरकारी डिजिटल पढ़ाई व कोर्स", PortalMode.WEB) {
                         Screen.Web("DIKSHA", "https://diksha.gov.in/")
