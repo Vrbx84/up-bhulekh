@@ -215,7 +215,7 @@ internal fun HomeScreen(
             sections = listOf(
                 "मंडी व किसान मौसम" to listOf(
                     HomeItem("मंडी भाव (दैनिक)", "ताज़ा कृषि मंडी रेट देखें", PortalMode.NATIVE) { Screen.MandiRate },
-                    HomeItem("किसान मौसम (7-दिन)", "UP के 75 जिलों का लाइव मौसम व बारिश", PortalMode.NATIVE) { Screen.Weather }
+                    HomeItem("किसान मौसम (7-दिन)", "UP के 75 जिलों का लाइव मौसम व बारिश", PortalMode.NATIVE) { Screen.Weather() }
                 )
             )
         ),
@@ -227,7 +227,7 @@ internal fun HomeScreen(
                 "शिकायत व प्रमाण-पत्र" to listOf(
                     HomeItem("जनसुनवाई / IGRS", "शिकायत संख्या व मोबाइल से स्थिति", PortalMode.NATIVE) { Screen.Jansunwai },
                     HomeItem("आय/जाति/निवास (Status)", "SRN स्थिति, 8 चरण व हेल्पलाइन", PortalMode.WEB) { Screen.EdistrictStatus },
-                    HomeItem("राजस्व अधिकारी संपर्क", "जिला अधिकारी कॉल/ईमेल व ऑफलाइन कैश", PortalMode.NATIVE) { Screen.Officers },
+                    HomeItem("राजस्व अधिकारी संपर्क", "जिला अधिकारी कॉल/ईमेल व ऑफलाइन कैश", PortalMode.NATIVE) { Screen.Officers() },
                     HomeItem("eDistrict / eSathi UP", "आय, जाति, निवास सेवाएं (वेब)", PortalMode.WEB) {
                         Screen.Web("eDistrict / eSathi UP", "https://edistrict.up.gov.in/")
                     }
