@@ -68,7 +68,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **Global Bilingual Pop-up Search** — Plain **`नाम खोजें`** bar, blank District/Tehsil/Village defaults, Roman↔Devanagari fuzzy matching (`HindiMatcher`), inline full ROR, land summary, pre-filled `नक्शा`/`वाद`/`रजिस्ट्री`, CSV, and PDF.
 - **Scroll & Tab Persistence** — Returning from any screen keeps your exact active tab and scroll position.
 - **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, or **`Offline`**.
-- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing!
+- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / External Browser (`↗`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing! Includes progress bar, safe URL validation, popup cleanup, `MIXED_CONTENT_NEVER_ALLOW`, and Hindi SSL/error fallback card with 1-tap `Chrome में खोलें ↗`.
 
 ---
 
@@ -86,7 +86,10 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 - Minimal permissions: only `INTERNET` and `ACCESS_NETWORK_STATE` (no `REQUEST_INSTALL_PACKAGES`, no storage permission needed).
 - `usesCleartextTraffic="false"` — HTTPS enforced across all connections.
-- Strict domain-scoped TLS anchors (`isrg_root_yr.pem` for `rccms.up.gov.in`, `sectigo_r46.pem` for `jansunwai.up.nic.in`).
+- Strict domain-scoped TLS anchors (16 entries total in `app/src/main/res/xml/network_security_config.xml`, full TLS verification preserved):
+  - **`@raw/isrg_root_yr` (9 domains):** `rccms.up.gov.in`, `upbhulekh.gov.in`, `services.ecourts.gov.in`, `jeecup.admissions.nic.in`, `www.upsc.gov.in`, `upsc.gov.in`, `www.amucontrollerexams.com`, `www.cbse.gov.in`, `www.gbshse.in`
+  - **`@raw/sectigo_r46` (7 domains):** `jansunwai.up.nic.in`, `nta.ac.in`, `sewayojan.up.nic.in`, `uppbpb.gov.in`, `uppsc.up.nic.in`, `ncs.gov.in`, `www.ncs.gov.in`
+- `WebScreen` enforces `MIXED_CONTENT_NEVER_ALLOW`, cancels SSL errors (`handler.cancel()` — never bypasses TLS), and checks `http`/`https` schemes before opening links. Third-party cookies remain enabled solely because several government SSO/DigiLocker/captcha portals require cross-subdomain session cookies.
 - `android:allowBackup="false"` and `FileProvider` `exported="false"`.
 - Release APKs are signed via GitHub Actions Secrets (`RELEASE_KEYSTORE_B64`).
 
@@ -123,6 +126,7 @@ cd up-info-hub
 app/src/main/java/com/upbhulekh/app/
 ├── data/
 │   ├── AppStore.kt            # Favorites, Khatauni Monitor diffs & update checker
+│   ├── AreaConverter.kt       # Pure hectare <-> sq.m / acre / bigha / sq.ft converter
 │   ├── BhulekhApi.kt          # Real-time Khatauni API + offline disk cache
 │   ├── CitizenApis.kt         # Open-Meteo Weather, India Post PIN & Bank IFSC APIs
 │   ├── HindiMatcher.kt        # Roman <-> Devanagari fuzzy matcher
@@ -130,10 +134,18 @@ app/src/main/java/com/upbhulekh/app/
 │   ├── JansunwaiApi.kt        # Native Jansunwai / IGRS tracker
 │   ├── MandiApi.kt            # Agmarknet daily mandi prices (data.gov.in)
 │   ├── NakshaApi.kt           # Bhu-Naksha cadastral map API
+│   ├── SharedHttp.kt          # Shared OkHttpClient connection/thread pool
 │   ├── VaadApi.kt             # Revenue court (RCCMS/Vaad) API
 │   └── VarasatApi.kt          # Captcha-free Varasat JSON API
 └── ui/
-    ├── MainActivity.kt        # Navigation, 4 Category Tabs, badges & hoisted scroll/tab state
+    ├── MainActivity.kt        # Activity host, theme, saveable back stack router
+    ├── Screen.kt              # Screen sealed class, Preset & JSON ScreenStackSaver
+    ├── CommonUi.kt            # AppBar, PickerDialog, SelectField, LoadingOverlay, RecordCard
+    ├── SafeIntent.kt          # isSafeHttpUrl, safeStartActivity, safeOpenUrl, safeDial, safeEmail
+    ├── HomeScreen.kt          # 6 Category Tabs, mode badges & pinned chips
+    ├── KhatauniScreen.kt      # Real-time Khatauni/Khasra search, PDF & ROR dialog
+    ├── WebScreen.kt           # Hardened in-app WebView (←/→/↻/↗/PDF/✕, popup cleanup)
+    ├── ToolsScreen.kt         # Offline land area converter UI
     ├── GlobalSearchPopup.kt   # Bilingual popup search + inline ROR/PDF/CSV/jumps
     ├── MonitorScreen.kt       # Pinned villages/owners & Khatauni change alerts
     ├── KhatauniPdf.kt         # Simple Hindi combined owner PDF generator
