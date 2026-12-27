@@ -66,11 +66,19 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **क्षेत्रफल कैलकुलेटर** (`Offline`) — Hectare ↔ Sq. meter / Acre / Bigha / Sq. ft.
 - **सेटिंग / थीम** (`Offline`) — 8 Liquid Glass themes + in-app GitHub Release update checker.
 
-### UX Highlights
+### UX, Reliability & Platform Highlights
+- **Chrome Custom Tabs (`androidx.browser:browser`)** — Login/OTP/JS-SPA portals (`DigiLocker`, `ECI Voters`, `UP/NSP Scholarship`, `Sewayojan`, `NCS`, `Family ID`, `RRB Apply`, `IBPS`, `Employment News`, `CCTNS UP`) open in a theme-styled Custom Tab (with `WebScreen` error card fallback).
+- **Built-in In-App PDF Viewer (`PdfRenderer`)** — Zero-dependency PDF viewer for Saved PDFs, Circle Rate lists, and NCERT chapters with lazy vertical scroll, pinch-to-zoom & pan, page indicator (`पृष्ठ X / N`), Share, and external-app fallback.
+- **Background Khatauni Monitor Alerts (Optional, Default OFF)** — `WorkManager` periodic checker (Daily / Weekly, Wi-Fi-only toggle) requesting `POST_NOTIFICATIONS` strictly when enabled; grouped Hindi notifications tap directly into `MonitorScreen`.
+- **Hindi / English Voice Search** — Built-in `RecognizerIntent` (`hi-IN`, zero `RECORD_AUDIO` permission) mic button inside `GlobalSearchPopup`.
+- **Local Backup & Restore (`.json`)** — SAF Export/Import (`schemaVersion = 1`) for pinned villages/owners, monitored snapshots, recent record, and theme (JWT/API keys excluded).
+- **1-Tap WhatsApp / Share Summary** — Formatted Hindi summaries on Khatauni/ROR, Mandi Rate, and Kisan Weather cards.
+- **Accessibility & Large Fonts** — Meaningful TalkBack `contentDescription` labels on icon/symbol controls and flexible `heightIn(min = ...)` banners for `1.3×–1.5×` font scaling.
+- **Android 15 Ready (`compileSdk 35` / `targetSdk 35`)** — `enableEdgeToEdge()`, `android:enableOnBackInvokedCallback="true"` (Predictive Back), `launchMode="singleTop"`, zero deprecated `onBackPressed()`. *(Android 16 / SDK 36 awaits AGP `8.9+` + Kotlin `2.x` migration.)*
 - **Global Bilingual Pop-up Search** — Plain **`नाम खोजें`** bar, blank District/Tehsil/Village defaults, Roman↔Devanagari fuzzy matching (`HindiMatcher`), inline full ROR, land summary, pre-filled `नक्शा`/`वाद`/`रजिस्ट्री`, CSV, and PDF.
 - **Scroll & Tab Persistence** — Returning from any screen keeps your exact active tab and scroll position.
-- **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, or **`Offline`**.
-- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / External Browser (`↗`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing! Includes progress bar, safe URL validation, popup cleanup, `MIXED_CONTENT_NEVER_ALLOW`, and Hindi SSL/error fallback card with 1-tap `Chrome में खोलें ↗`.
+- **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, **`Chrome Tab`**, or **`Offline`**.
+- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / External Browser (`↗`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing! Includes progress bar, safe URL validation, popup cleanup, `MIXED_CONTENT_NEVER_ALLOW`, and Hindi SSL/error fallback card with **`Chrome Tab में खोलें`** & **`Chrome में खोलें ↗`**.
 
 ---
 
@@ -78,15 +86,15 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 | Requirement | Details |
 |---|---|
-| **Android Version** | **Android 7.0+ (`minSdk 24`, `targetSdk 34`)** |
+| **Android Version** | **Android 7.0+ (`minSdk 24`, `targetSdk 35`)** |
 | **Internet** | Required for live APIs (saved PDFs, cached records & calculator work offline) |
-| **Permissions** | `INTERNET`, `ACCESS_NETWORK_STATE` only |
+| **Permissions** | `INTERNET`, `ACCESS_NETWORK_STATE`, and optional `POST_NOTIFICATIONS` (requested at runtime only when background alerts are enabled) |
 
 ---
 
 ## Security & Privacy
 
-- Minimal permissions: only `INTERNET` and `ACCESS_NETWORK_STATE` (no `REQUEST_INSTALL_PACKAGES`, no storage permission needed).
+- Minimal permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, and optional runtime `POST_NOTIFICATIONS` (no `REQUEST_INSTALL_PACKAGES`, no `RECORD_AUDIO`, no storage permission needed).
 - `usesCleartextTraffic="false"` — HTTPS enforced across all connections.
 - Strict domain-scoped TLS anchors (16 entries total in `app/src/main/res/xml/network_security_config.xml`, full TLS verification preserved):
   - **`@raw/isrg_root_yr` (9 domains):** `rccms.up.gov.in`, `upbhulekh.gov.in`, `services.ecourts.gov.in`, `jeecup.admissions.nic.in`, `www.upsc.gov.in`, `upsc.gov.in`, `www.amucontrollerexams.com`, `www.cbse.gov.in`, `www.gbshse.in`
@@ -97,10 +105,11 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 ---
 
-## Installation (APK)
+## Installation & SHA-256 Verification (APK)
 
-1. Download the latest signed release `UPInfoHub-v*.apk` from [Releases](https://github.com/Vrbx84/up-info-hub/releases/latest).
-2. Install on any Android 7.0+ device (updates in-place over previous signed builds).
+1. Download the latest signed release `UPInfoHub-v*.apk` and `UPInfoHub-v*.apk.sha256` from [Releases](https://github.com/Vrbx84/up-info-hub/releases/latest).
+2. Verify integrity: `sha256sum -c UPInfoHub-v*.apk.sha256` (also printed inside the Release notes).
+3. Install on any Android 7.0+ device (updates in-place over previous signed builds).
 
 ---
 
