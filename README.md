@@ -1,17 +1,19 @@
 <p align="center">
-  <img src="assets/icon.png" width="96" alt="Bhulekh Unofficial icon" />
+  <img src="assets/icon.png" width="96" alt="UP Info Hub icon" />
 </p>
 
-# UP Bhulekh (Unofficial Android App)
+# UP Info Hub (UP Bhulekh — Unofficial Android App)
 
 [![Build & Release Android APK](https://github.com/Vrbx84/up-bhulekh/actions/workflows/build.yml/badge.svg)](https://github.com/Vrbx84/up-bhulekh/actions/workflows/build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-bhulekh?label=Release)](https://github.com/Vrbx84/up-bhulekh/releases/latest)
 [![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2034)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Uttar Pradesh ki zameen ka record — **khatauni, registry, vaad, naksha, circle rate** — seedha app ke andar, website khole bina. Data live official portals se aata hai.
+Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, Vaad, Varasat, Jansunwai/IGRS, Mandi Rate, Kisan Weather, Registry, Circle Rate, PIN Code, Bank IFSC, UP Police & eCourts** — ek hi clean **Liquid Glass** Android app ke andar.
 
-An unofficial Android app for Uttar Pradesh land records: real-time khatauni (record of rights), property registration index, revenue court cases (vaad), cadastral map (bhu-naksha), and circle rates — fetched live from the official UP government portals in simple Hindi.
+An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **4 Category Folder Tabs** with **`Native` / `Hybrid` / `Web` / `Offline`** badges, preserved scroll/tab state, and **Global Bilingual Pop-up Search** (Hindi ↔ English).
+
+> **Windows Desktop Companion:** [Vrbx84/up-bhulekh-windows](https://github.com/Vrbx84/up-bhulekh-windows)
 
 ---
 
@@ -23,25 +25,49 @@ An unofficial Android app for Uttar Pradesh land records: real-time khatauni (re
 
 ---
 
+## Features (4 Category Folder Tabs)
+
+### 1. भूमि रिकॉर्ड (13)
+- **खतौनी / खसरा देखें** (`Native`) — Real-time `upbhulekh.gov.in` lookup (District → Tehsil → Village, Gata / Khata / Name / Full Village list), opened-owner ticks ✓, offline disk cache (`2h fresh / 30d stale`), UTF-8 BOM CSV export, and **2 Hindi PDF formats** (Combined Owner PDF & Official Landscape ROR PDF).
+- **पिछली देखी गई खतौनी** (`Native`) & **खतौनी मॉनिटर** (`Native`) — Pin favorite villages/owners, save khata snapshots, and detect live changes.
+- **भू-नक्शा** (`Native`) — Live `upbhunaksha.gov.in` cadastral plot map + details.
+- **वाद स्थिति / गाटा द्वारा / वादी-प्रतिवादी** (`Native`) — Live `vaad.up.gov.in` (RCCMS) court case lookup.
+- **वरासत स्थिति** (`Native`) — Captcha-free `rccms.up.gov.in` JSON status (`ISRG Root YR` strict TLS).
+- **जमीन की रजिस्ट्री** (`Hybrid`) — `igrsup.gov.in` native SRO/village/captcha lookup + in-app WebView fallback.
+- **सर्कल रेट** (`Native`) — `igrsup.gov.in` evaluation rate list PDF download & cache.
+- **सेव PDF** (`Offline`) & **क्षेत्रफल कैलकुलेटर** (`Offline`).
+
+### 2. मंडी व मौसम (2)
+- **मंडी भाव (दैनिक)** (`Native`) — Live Agmarknet (`data.gov.in`) daily mandi prices across 28 states with offline cache & optional custom API key.
+- **किसान मौसम (7-दिन)** (`Native`) — Live Open-Meteo weather (temperature, feels-like, humidity, wind, rain chance + 7-day forecast) for all 75 UP districts.
+
+### 3. सरकारी पोर्टल (17)
+- **जनसुनवाई / IGRS** (`Native`) — Complaint tracker (`jansunwai.up.nic.in`, `Sectigo Root R46` strict TLS).
+- **UP पुलिस जनहित सेवाएं** (`Hybrid`) — 1-tap dial helplines (`112`, `1090`, `1930`, `1076`, `181`, `1098`, `108`) + in-app WebView links (`uppolice.gov.in`, `e-FIR`, `View FIR`, `Character`, `Tenant/PG`, `Employee`).
+- **eCourts ज़िला न्यायालय** (`Web`) — In-app District Court case status (`services.ecourts.gov.in/ecourtindia_v6/`).
+- **In-App WebView Portals** (`Web`): आय/जाति/निवास (eDistrict), राजस्व अधिकारी संपर्क, eDistrict/eSathi UP, PM-Kisan, UP राशन कार्ड (FCS), eGramSwaraj, परिवार आईडी, UP छात्रवृत्ति, UP पेंशन (SSPY), UP रोजगार संगम, UP बिजली बिल (UPPCL), वोटर पोर्टल (ECI), जनसुनवाई (वेब), UP भूलेख (ऑफिशियल वेब).
+
+### 4. टूल्स व सेटिंग (4)
+- **डाकघर / PIN कोड खोज** (`Native`) — `api.postalpincode.in` lookup by 6-digit PIN or post office name (Block, District, Division).
+- **बैंक IFSC खोज** (`Native`) — `ifsc.razorpay.com` lookup (Bank, Branch, Address, MICR, Contact, `UPI`/`IMPS`/`NEFT`/`RTGS`).
+- **क्षेत्रफल कैलकुलेटर** (`Offline`) — Hectare ↔ Sq. meter / Acre / Bigha / Sq. ft.
+- **सेटिंग / थीम** (`Offline`) — 8 Liquid Glass themes + in-app GitHub Release update checker.
+
+### UX Highlights
+- **Global Bilingual Pop-up Search** — Plain **`नाम खोजें`** bar, blank District/Tehsil/Village defaults, Roman↔Devanagari fuzzy matching (`HindiMatcher`), inline full ROR, land summary, pre-filled `नक्शा`/`वाद`/`रजिस्ट्री`, CSV, and PDF.
+- **Scroll & Tab Persistence** — Returning from any screen keeps your exact active tab and scroll position.
+- **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, or **`Offline`**.
+- **In-App WebView Print/PDF** — Android `PrintManager` button directly in the embedded browser bar.
+
+---
+
 ## System Requirements
 
 | Requirement | Details |
 |---|---|
 | **Android Version** | **Android 7.0+ (`minSdk 24`, `targetSdk 34`)** |
-| **Internet** | Required for live UP portal data (saved PDFs work offline) |
+| **Internet** | Required for live APIs (saved PDFs, cached records & calculator work offline) |
 | **Permissions** | `INTERNET`, `ACCESS_NETWORK_STATE` only |
-
----
-
-## Features
-
-- **खतौनी (Real Time Khatauni)** — जिला → तहसील → ग्राम चुनें, फिर गाटा/खसरा, खाता संख्या या खातेदार के नाम से सर्च; पूरे ग्राम के सारे खातेदारों की लिस्ट, खुले हुए नाम पर green tick ✓, और हर नाम के पास **PDF download** बटन (कुल जमीन हेक्टेयर + लगभग बीघा में)।
-- **जमीन की रजिस्ट्री (Registry)** — जिला → SRO → ग्राम → वर्ष, portal captcha app के अंदर ही, registry list simple cards में।
-- **वाद / खारिज दाखिल (Revenue court cases)** — वाद संख्या, गाटा या वादी/प्रतिवादी के नाम से सर्च।
-- **भू-नक्शा (Cadastral map)** — गाटा का नक्शा फोटो और प्लॉट जानकारी।
-- **खसरा देखें**, **मूल्यांकन सूची (सर्कल रेट)**, **सेव PDF**, **राजस्व अधिकारी संपर्क**, **वरासत स्थिति**, **आय/जाति/निवास status**।
-- **क्षेत्रफल कैलकुलेटर** — हेक्टेयर → वर्ग मीटर / एकड़ / बीघा।
-- तेज़ लोडिंग: ग्राम/खातेदार लिस्ट लोकल कैश होती है।
 
 ---
 
@@ -49,29 +75,20 @@ An unofficial Android app for Uttar Pradesh land records: real-time khatauni (re
 
 - Minimal permissions: only `INTERNET` and `ACCESS_NETWORK_STATE` (no `REQUEST_INSTALL_PACKAGES`, no storage permission needed).
 - `usesCleartextTraffic="false"` — HTTPS enforced across all connections.
-- `android:allowBackup="false"` — saved local files are not backed up to cloud automatically.
-- `FileProvider` is `exported="false"` (used only for sharing/opening generated PDFs).
-- Release builds are signed via GitHub Actions Secrets (`RELEASE_KEYSTORE_B64`).
+- Strict domain-scoped TLS anchors (`isrg_root_yr.pem` for `rccms.up.gov.in`, `sectigo_r46.pem` for `jansunwai.up.nic.in`).
+- `android:allowBackup="false"` and `FileProvider` `exported="false"`.
+- Release APKs are signed via GitHub Actions Secrets (`RELEASE_KEYSTORE_B64`).
 
 ---
 
 ## Installation (APK)
 
 1. Download the latest signed release `UPBhulekh-v*.apk` from [Releases](https://github.com/Vrbx84/up-bhulekh/releases/latest).
-2. Install on any Android 7.0+ device.
+2. Install on any Android 7.0+ device (updates in-place over previous signed builds).
 
 ---
 
 ## Building from Source
-
-This repository includes the **Gradle Wrapper** (`gradlew` / `gradlew.bat`).
-
-### Requirements
-- **JDK:** 17
-- **AGP:** 8.5.0 | **Kotlin:** 1.9.24
-- **Android SDK:** `compileSdk 34`, `minSdk 24`, `targetSdk 34`
-
-### Build Steps
 
 ```bash
 git clone https://github.com/Vrbx84/up-bhulekh.git
@@ -84,7 +101,8 @@ cd up-bhulekh
 ./gradlew assembleRelease -PappVersionCode=1 -PappVersionName=1.12.0
 ```
 
-GitHub Actions automatically builds a signed release APK on every push to `main` and publishes it to [Releases](https://github.com/Vrbx84/up-bhulekh/releases).
+- **JDK:** 17 | **AGP:** 8.5.0 | **Kotlin:** 1.9.24 | **Gradle Wrapper:** 8.7
+- GitHub Actions (`.github/workflows/build.yml`) automatically builds, verifies the signing certificate, and publishes a signed APK on every push to `main`.
 
 ---
 
@@ -93,19 +111,37 @@ GitHub Actions automatically builds a signed release APK on every push to `main`
 ```text
 app/src/main/java/com/upbhulekh/app/
 ├── data/
-│   ├── BhulekhApi.kt          # Real-time Khatauni / village data API
-│   ├── IgrsApi.kt             # Registry index API
+│   ├── AppStore.kt            # Favorites, Khatauni Monitor diffs & update checker
+│   ├── BhulekhApi.kt          # Real-time Khatauni API + offline disk cache
+│   ├── CitizenApis.kt         # Open-Meteo Weather, India Post PIN & Bank IFSC APIs
+│   ├── HindiMatcher.kt        # Roman <-> Devanagari fuzzy matcher
+│   ├── IgrsApi.kt             # Registry index & Circle Rate API
+│   ├── JansunwaiApi.kt        # Native Jansunwai / IGRS tracker
+│   ├── MandiApi.kt            # Agmarknet daily mandi prices (data.gov.in)
 │   ├── NakshaApi.kt           # Bhu-Naksha cadastral map API
-│   └── VaadApi.kt             # Revenue court (RCCMS/Vaad) API
+│   ├── VaadApi.kt             # Revenue court (RCCMS/Vaad) API
+│   └── VarasatApi.kt          # Captcha-free Varasat JSON API
 └── ui/
-    ├── MainActivity.kt        # Main Compose UI & navigation
-    ├── KhatauniPdf.kt         # Simple Hindi Khatauni PDF generator
-    ├── OriginalKhatauniPdf.kt # Original format PDF view/export
+    ├── MainActivity.kt        # Navigation, 4 Category Tabs, badges & hoisted scroll/tab state
+    ├── GlobalSearchPopup.kt   # Bilingual popup search + inline ROR/PDF/CSV/jumps
+    ├── MonitorScreen.kt       # Pinned villages/owners & Khatauni change alerts
+    ├── KhatauniPdf.kt         # Simple Hindi combined owner PDF generator
+    ├── OriginalKhatauniPdf.kt # Official landscape format PDF generator
+    ├── MandiRate.kt           # Daily mandi rate screen
+    ├── WeatherScreen.kt       # 7-day UP Kisan weather screen
+    ├── PostalPinScreen.kt     # India Post PIN / post office lookup screen
+    ├── IfscScreen.kt          # Bank IFSC lookup screen
+    ├── UpPoliceScreen.kt      # UP Police helplines & CCTNS portal hub
+    ├── Jansunwai.kt           # Native Jansunwai tracker UI
+    ├── Varasat.kt             # Native Varasat status UI
     ├── Registry.kt            # Registry lookup UI
     ├── Vaad.kt                # Revenue court cases UI
-    ├── Naksha.kt              # Map viewer UI
+    ├── Naksha.kt              # Bhu-Naksha viewer UI
     ├── SavedPdfs.kt           # Offline saved PDFs list
-    └── Services.kt            # Extra UP citizen services & calculator
+    ├── Services.kt            # eDistrict, Officer contacts & Circle Rate UI
+    ├── Settings.kt            # 8 Liquid Glass themes & update checker
+    ├── CsvExport.kt           # UTF-8 BOM Excel CSV exporter
+    └── theme/                 # Theme.kt & Glass.kt Liquid Glass primitives
 ```
 
 ---
@@ -113,8 +149,8 @@ app/src/main/java/com/upbhulekh/app/
 ## Data & Disclaimer
 
 - Yeh **unofficial** app hai, kisi sarkari vibhag se sambandhit nahi.
-- Data live official portals se aata hai: `upbhulekh.gov.in`, `igrsup.gov.in`, `vaad.up.gov.in`, `upbhunaksha.gov.in`.
-- Khatauni **उद्धरण खतौनी की अप्रमाणित प्रति (uncertified extract)** hai, keval jaankari hetu. Nyayalaya/bank/sarkari kaam ke liye pramanit (certified) prati hi maanya hai — CSC/tehsil se lein.
+- Live sources: `upbhulekh.gov.in`, `igrsup.gov.in`, `vaad.up.gov.in`, `rccms.up.gov.in`, `jansunwai.up.nic.in`, `upbhunaksha.gov.in`, `data.gov.in`, `api.open-meteo.com`, `api.postalpincode.in`, `ifsc.razorpay.com`, `uppolice.gov.in`, `services.ecourts.gov.in`.
+- Khatauni records shown are **uncertified extracts** for informational use only. Obtain certified copies from a Tehsil / CSC for court, bank, or official use.
 
 ---
 
