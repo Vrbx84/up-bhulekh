@@ -4,10 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 data class SroOffice(val code: String, val name: String)
 data class IgrsVillage(val code: String, val name: String)
@@ -72,10 +70,10 @@ object IgrsApi {
     private const val UA =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
 
-    private val plainClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val plainClient = SharedHttp.client(
+        connectTimeoutSec = 10,
+        readTimeoutSec = 30
+    )
 
     private val sroCache = mutableMapOf<String, List<SroOffice>>()
     private val villageCache = mutableMapOf<String, List<IgrsVillage>>()
@@ -169,11 +167,11 @@ object IgrsApi {
      * (Circle-rate page has its token inside the form; kept there.)
      */
     class Session(private val pagePath: String) {
-        private val client = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .followRedirects(false)
-            .build()
+        private val client = SharedHttp.client(
+            connectTimeoutSec = 10,
+            readTimeoutSec = 30,
+            followRedirects = false
+        )
         private var token: String = ""
         private var pinnedSid: String? = null
 
@@ -639,10 +637,10 @@ object IgrsApi {
      */
     suspend fun downloadRateDoc(doc: RateDoc): Pair<ByteArray, String> =
         withContext(Dispatchers.IO) {
-            val client = OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(120, TimeUnit.SECONDS)
-                .build()
+            val client = SharedHttp.client(
+                connectTimeoutSec = 15,
+                readTimeoutSec = 120
+            )
             var lastError: Exception? = null
             repeat(4) { attempt ->
                 try {

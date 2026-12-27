@@ -1,8 +1,6 @@
 package com.upbhulekh.app.ui
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -146,9 +144,7 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
                     Text("भूलेख कंप्यूटर सेल, राजस्व परिषद, लखनऊ", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("फोन: 0522-2217144", fontSize = 15.sp)
                     OutlinedButton(onClick = {
-                        context.startActivity(
-                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:05222217144"))
-                        )
+                        safeDial(context, "05222217144")
                     }) { Text("फोन करें") }
                 }
             }
@@ -157,9 +153,7 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
                     Text("वाद (RCCMS) सहायता", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("ईमेल: rccms-up@gov.in", fontSize = 15.sp)
                     OutlinedButton(onClick = {
-                        context.startActivity(
-                            Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:rccms-up@gov.in"))
-                        )
+                        safeEmail(context, "rccms-up@gov.in")
                     }) { Text("ईमेल भेजें") }
                 }
             }

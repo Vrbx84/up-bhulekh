@@ -1,7 +1,5 @@
 package com.upbhulekh.app.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,7 +84,7 @@ fun UpPoliceScreen(
                             Text(h.desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Button(onClick = {
-                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${h.number}")))
+                            safeDial(context, h.number)
                         }) {
                             Text("कॉल")
                         }

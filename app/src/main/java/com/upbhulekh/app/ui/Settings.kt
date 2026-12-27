@@ -1,7 +1,5 @@
 package com.upbhulekh.app.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -211,7 +209,7 @@ fun SettingsScreen(
                     if (latest != null && latest.buildNumber > AppStore.currentVersionCode(context)) {
                         TextButton(onClick = {
                             val url = latest.apkDownloadUrl ?: latest.releaseUrl
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            safeOpenUrl(context, url)
                         }) { Text("APK डाउनलोड करें (${latest.tagName})") }
                     }
                 }
