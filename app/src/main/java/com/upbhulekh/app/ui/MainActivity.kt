@@ -124,6 +124,7 @@ private sealed class Screen {
     object EdistrictStatus : Screen()
     object Varasat : Screen()
     object CircleRate : Screen()
+    object MandiRate : Screen()
     data class Registry(val district: District? = null) : Screen()
     data class Vaad(
         val mode: Int,
@@ -184,6 +185,9 @@ class MainActivity : ComponentActivity() {
                         is Screen.CircleRate -> CircleRateScreen(
                             onBack = { screen = Screen.Home },
                             onOpenWeb = { title, url, js -> screen = Screen.Web(title, url, js) }
+                        )
+                        is Screen.MandiRate -> MandiRateScreen(
+                            onBack = { screen = Screen.Home }
                         )
                         is Screen.EdistrictStatus -> EdistrictStatusScreen(
                             onBack = { screen = Screen.Home },
@@ -399,6 +403,9 @@ private fun HomeScreen(
             },
             HomeItem("मूल्यांकन सूची (सर्कल रेट)", "जिला/SRO चुनकर दर सूची देखें") {
                 Screen.CircleRate
+            },
+            HomeItem("मंडी भाव (दैनिक)", "सभी राज्यों के ताज़ा मंडी रेट देखें") {
+                Screen.MandiRate
             }
         ),
         "टूल्स" to listOf(

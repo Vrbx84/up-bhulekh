@@ -183,7 +183,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "डेटा स्रोत: upbhulekh.gov.in • igrsup.gov.in • vaad.up.gov.in",
+                        "डेटा स्रोत: upbhulekh.gov.in • igrsup.gov.in • vaad.up.gov.in • data.gov.in",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
