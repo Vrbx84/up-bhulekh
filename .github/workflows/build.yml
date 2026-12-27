@@ -82,10 +82,21 @@ jobs:
           echo "APK=$APK SHA-256=$HASH"
           cat "${APK}.sha256"
 
-      - name: Check Native Libraries (16 KB Page Size Note)
+      - name: Check APK Sizes, Native Libraries & Permissions
         run: |
-          SO_COUNT=$(unzip -l "UPInfoHub-v1.12.${{ github.run_number }}.apk" | grep -c '\.so$' || true)
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          REL_APK="UPInfoHub-v1.12.${{ github.run_number }}.apk"
+          echo "Debug APK bytes: $(stat -c%s "$DEBUG_APK")"
+          echo "Release APK bytes: $(stat -c%s "$REL_APK")"
+          SO_COUNT=$(unzip -l "$REL_APK" | grep -c '\.so$' || true)
           echo "Native .so libraries bundled in APK: $SO_COUNT"
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          echo "=== Merged Release Permissions ==="
+          "$AAPT2" dump permissions "$REL_APK"
+          if "$AAPT2" dump permissions "$REL_APK" | grep -E 'permission\.CAMERA|RECORD_AUDIO|REQUEST_INSTALL_PACKAGES'; then
+            echo "::error::Forbidden permission detected in merged APK!"
+            exit 1
+          fi
 
       - name: Upload Release APK & Checksum Artifact
         uses: actions/upload-artifact@v4

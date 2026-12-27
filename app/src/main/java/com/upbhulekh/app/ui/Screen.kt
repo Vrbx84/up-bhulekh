@@ -19,22 +19,30 @@ data class Preset(
 
 sealed class Screen {
     object Home : Screen()
-    data class Khatauni(val preset: Preset? = null, val khasraMode: Boolean = false) : Screen()
+    data class Khatauni(
+        val preset: Preset? = null,
+        val khasraMode: Boolean = false,
+        val initialDistrict: District? = null
+    ) : Screen()
     data class Web(val title: String, val url: String, val jsAfterLoad: String? = null) : Screen()
     object Tools : Screen()
     object SavedPdfs : Screen()
-    object Officers : Screen()
+    data class Officers(val initialDistrict: District? = null) : Screen()
     object EdistrictStatus : Screen()
     object Varasat : Screen()
     object Jansunwai : Screen()
     object CircleRate : Screen()
     object MandiRate : Screen()
-    object Weather : Screen()
-    object PostalPin : Screen()
-    object Ifsc : Screen()
+    data class Weather(val initialDistrictEnglish: String? = null) : Screen()
+    data class PostalPin(val initialQuery: String = "") : Screen()
+    data class Ifsc(val initialQuery: String = "") : Screen()
     object UpPolice : Screen()
     object Ecourts : Screen()
     object Ncert : Screen()
+    object StampDuty : Screen()
+    object Glossary : Screen()
+    object DistrictMap : Screen()
+    object OcrScanner : Screen()
     data class Registry(val district: District? = null) : Screen()
     data class Vaad(
         val mode: Int,
@@ -112,6 +120,7 @@ object ScreenStackSerializer {
                                 .put("v", encodeVillage(p.village))
                         )
                     }
+                    s.initialDistrict?.let { o.put("id", encodeDistrict(it)) }
                 }
                 is Screen.Web -> {
                     o.put("t", "web").put("title", s.title).put("url", s.url)
@@ -119,18 +128,34 @@ object ScreenStackSerializer {
                 }
                 is Screen.Tools -> o.put("t", "tools")
                 is Screen.SavedPdfs -> o.put("t", "saved_pdfs")
-                is Screen.Officers -> o.put("t", "officers")
+                is Screen.Officers -> {
+                    o.put("t", "officers")
+                    s.initialDistrict?.let { o.put("d", encodeDistrict(it)) }
+                }
                 is Screen.EdistrictStatus -> o.put("t", "edistrict")
                 is Screen.Varasat -> o.put("t", "varasat")
                 is Screen.Jansunwai -> o.put("t", "jansunwai")
                 is Screen.CircleRate -> o.put("t", "circle_rate")
                 is Screen.MandiRate -> o.put("t", "mandi")
-                is Screen.Weather -> o.put("t", "weather")
-                is Screen.PostalPin -> o.put("t", "postal_pin")
-                is Screen.Ifsc -> o.put("t", "ifsc")
+                is Screen.Weather -> {
+                    o.put("t", "weather")
+                    s.initialDistrictEnglish?.let { o.put("de", it) }
+                }
+                is Screen.PostalPin -> {
+                    o.put("t", "postal_pin")
+                    if (s.initialQuery.isNotEmpty()) o.put("q", s.initialQuery)
+                }
+                is Screen.Ifsc -> {
+                    o.put("t", "ifsc")
+                    if (s.initialQuery.isNotEmpty()) o.put("q", s.initialQuery)
+                }
                 is Screen.UpPolice -> o.put("t", "up_police")
                 is Screen.Ecourts -> o.put("t", "ecourts")
                 is Screen.Ncert -> o.put("t", "ncert")
+                is Screen.StampDuty -> o.put("t", "stamp_duty")
+                is Screen.Glossary -> o.put("t", "glossary")
+                is Screen.DistrictMap -> o.put("t", "district_map")
+                is Screen.OcrScanner -> o.put("t", "ocr_scanner")
                 is Screen.Registry -> {
                     o.put("t", "registry")
                     s.district?.let { o.put("d", encodeDistrict(it)) }
@@ -177,7 +202,11 @@ object ScreenStackSerializer {
                             val v = decodeVillage(pObj.optJSONObject("v"))
                             if (d != null && t != null && v != null) Preset(d, t, v) else null
                         } else null
-                        Screen.Khatauni(preset = preset, khasraMode = o.optBoolean("km", false))
+                        Screen.Khatauni(
+                            preset = preset,
+                            khasraMode = o.optBoolean("km", false),
+                            initialDistrict = decodeDistrict(o.optJSONObject("id"))
+                        )
                     }
                     "web" -> {
                         val url = o.optString("url")
@@ -190,18 +219,22 @@ object ScreenStackSerializer {
                     }
                     "tools" -> Screen.Tools
                     "saved_pdfs" -> Screen.SavedPdfs
-                    "officers" -> Screen.Officers
+                    "officers" -> Screen.Officers(decodeDistrict(o.optJSONObject("d")))
                     "edistrict" -> Screen.EdistrictStatus
                     "varasat" -> Screen.Varasat
                     "jansunwai" -> Screen.Jansunwai
                     "circle_rate" -> Screen.CircleRate
                     "mandi" -> Screen.MandiRate
-                    "weather" -> Screen.Weather
-                    "postal_pin" -> Screen.PostalPin
-                    "ifsc" -> Screen.Ifsc
+                    "weather" -> Screen.Weather(optNullableString(o, "de"))
+                    "postal_pin" -> Screen.PostalPin(o.optString("q", ""))
+                    "ifsc" -> Screen.Ifsc(o.optString("q", ""))
                     "up_police" -> Screen.UpPolice
                     "ecourts" -> Screen.Ecourts
                     "ncert" -> Screen.Ncert
+                    "stamp_duty" -> Screen.StampDuty
+                    "glossary" -> Screen.Glossary
+                    "district_map" -> Screen.DistrictMap
+                    "ocr_scanner" -> Screen.OcrScanner
                     "registry" -> Screen.Registry(decodeDistrict(o.optJSONObject("d")))
                     "vaad" -> Screen.Vaad(
                         mode = o.optInt("m", 0),

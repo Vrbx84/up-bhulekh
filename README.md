@@ -27,7 +27,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 ## Features (6 Category Folder Tabs)
 
-### 1. भूमि रिकॉर्ड (13)
+### 1. भूमि रिकॉर्ड (17)
 - **खतौनी / खसरा देखें** (`Native`) — Real-time `upbhulekh.gov.in` lookup (District → Tehsil → Village, Gata / Khata / Name / Full Village list), opened-owner ticks ✓, offline disk cache (`2h fresh / 30d stale`), UTF-8 BOM CSV export, and **2 Hindi PDF formats** (Combined Owner PDF & Official Landscape ROR PDF).
 - **पिछली देखी गई खतौनी** (`Native`) & **खतौनी मॉनिटर** (`Native`) — Pin favorite villages/owners, save khata snapshots, and detect live changes.
 - **भू-नक्शा** (`Native`) — Live `upbhunaksha.gov.in` cadastral plot map + details.
@@ -35,7 +35,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **वरासत स्थिति** (`Native`) — Captcha-free `rccms.up.gov.in` JSON status (`ISRG Root YR` strict TLS).
 - **जमीन की रजिस्ट्री** (`Hybrid`) — `igrsup.gov.in` native SRO/village/captcha lookup + in-app WebView fallback.
 - **सर्कल रेट** (`Native`) — `igrsup.gov.in` evaluation rate list PDF download & cache.
-- **सेव PDF** (`Offline`) & **क्षेत्रफल कैलकुलेटर** (`Offline`).
+- **सेव PDF** (`Offline`), **दस्तावेज़ स्कैनर / OCR** (`Offline`), **स्टाम्प ड्यूटी कैलकुलेटर** (`Offline`), **UP जिला मानचित्र (75)** (`Offline`), **भूमि शब्दकोश / गाइड** (`Offline`) & **क्षेत्रफल कैलकुलेटर** (`Offline`).
 
 ### 2. मंडी व मौसम (2)
 - **मंडी भाव (दैनिक)** (`Native`) — Live Agmarknet (`data.gov.in`) daily mandi prices across 28 states with offline cache & optional custom API key.
@@ -60,11 +60,21 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **केंद्रीय यूनिवर्सिटी (6):** `इलाहाबाद यूनिवर्सिटी (रिज़ल्ट)`, `BHU`, `AMU`, `DU`, `JNU`, `IGNOU`.
 - **ऑल-इंडिया राज्य बोर्ड रिज़ल्ट (24):** `CISCE (ICSE/ISC)` + Bihar, Uttarakhand, MP, Rajasthan, Chhattisgarh, Haryana, Jharkhand, Punjab, HP, J&K, Maharashtra, Gujarat, Goa, West Bengal (10/12), Odisha (10/12), Assam, AP, Telangana, Karnataka, Kerala, Tamil Nadu.
 
-### 6. टूल्स व सेटिंग (4)
-- **डाकघर / PIN कोड खोज** (`Native`) — `api.postalpincode.in` lookup by 6-digit PIN or post office name (Block, District, Division).
-- **बैंक IFSC खोज** (`Native`) — `ifsc.razorpay.com` lookup (Bank, Branch, Address, MICR, Contact, `UPI`/`IMPS`/`NEFT`/`RTGS`).
+### 6. टूल्स व सेटिंग (8)
+- **डाकघर / PIN कोड खोज** (`Hybrid`) — Offline **SQLite + FTS5** DB (`1,54,797` India Post offices, `17,674` UP, `GODL-India`) + live `api.postalpincode.in` fallback.
+- **बैंक IFSC खोज** (`Hybrid`) — Offline **SQLite + FTS5** DB (`1,83,214` bank branches, `16,337` UP, `razorpay/ifsc` MIT / RBI-NPCI) + optional live `"ताज़ा चेक करें"` refresh.
+- **स्टाम्प ड्यूटी कैलकुलेटर (2026)** (`Offline`) — UP Male `7%`, Female `6%` (1% rebate up to ₹1 Cr), Joint M+F `6.5%`, Joint F+F `6%` + `1%` registration fee, Area×Circle Rate, WhatsApp Share & TTS + `igrsup.gov.in` verify link.
+- **भूमि शब्दकोश / गाइड** (`Offline`) — 22 UP land & revenue terms in plain Hindi (`धारा 24/34/80/116`, वरासत, दाखिल-खारिज, etc.) with bilingual `HindiMatcher` search & Hindi TTS.
+- **दस्तावेज़ स्कैनर व हिंदी OCR** (`Offline`) — Zero-`CAMERA` Play Services ML Kit Document Scanner (multi-page PDF export into `Downloads`) + 100% offline bundled Devanagari/Latin OCR with regex chips (SRN, CNR, IFSC, PIN, Khata/Gata).
+- **UP जिला मानचित्र (75 जिले)** (`Offline`) — Simplified GeoJSON (`DataMeet Maps`, CC BY 2.5 India) on Compose `Canvas` with pinch-zoom/pan, tap hit-test, and quick actions (Weather, Khatauni, Officers, Circle Rate, Registry).
 - **क्षेत्रफल कैलकुलेटर** (`Offline`) — Hectare ↔ Sq. meter / Acre / Bigha / Sq. ft.
-- **सेटिंग / थीम** (`Offline`) — 8 Liquid Glass themes + in-app GitHub Release update checker.
+- **सेटिंग / थीम** (`Offline`) — 8 Liquid Glass themes, JSON backup/restore, open-source licenses & in-app GitHub Release update checker.
+
+### Offline-First, Typography, Audio & Animation Highlights
+- **Bundled `Noto Sans Devanagari` Fonts (SIL OFL 1.1)** — Regular & Bold `.ttf` wired into Compose `Typography` and both Hindi PDF generators (`KhatauniPdf` & `OriginalKhatauniPdf`) for crisp matra rendering on every Android phone.
+- **Offline SQLite + FTS5 Databases (`assets/offline_db/*.db.gz`)** — All-India IFSC (`183,214` rows, `14.77 MB` gz) & India Post PIN (`154,797` rows, `5.51 MB` gz) extracted lazily on `Dispatchers.IO` into `noBackupFilesDir`, with safe `LIKE` fallback on legacy OEM SQLite builds without FTS5; plus `GeoCacheDb` persistently caching UP districts/tehsils/villages.
+- **Built-in Hindi Audio Read-Aloud (`TextToSpeech`, 0 MB)** — `सुनें 🔊` button on Khatauni/ROR summary, Mandi Rate highlights, Kisan Weather forecast, Stamp Duty summary, OCR output, and Glossary entries (`hi-IN` with default fallback & `DisposableEffect` cleanup).
+- **Lightweight Lottie Weather & State Animations** — Bundled `res/raw/*.json` weather/success animations (`lottie-compose`), respecting `LocalInspectionMode` and Android reduced-motion settings.
 
 ### UX, Reliability & Platform Highlights
 - **Chrome Custom Tabs (`androidx.browser:browser`)** — Login/OTP/JS-SPA portals (`DigiLocker`, `ECI Voters`, `UP/NSP Scholarship`, `Sewayojan`, `NCS`, `Family ID`, `RRB Apply`, `IBPS`, `Employment News`, `CCTNS UP`) open in a theme-styled Custom Tab (with `WebScreen` error card fallback).
@@ -191,6 +201,18 @@ app/src/main/java/com/upbhulekh/app/
 - Yeh **unofficial** app hai, kisi sarkari vibhag se sambandhit nahi.
 - Live sources: `upbhulekh.gov.in`, `igrsup.gov.in`, `vaad.up.gov.in`, `rccms.up.gov.in`, `jansunwai.up.nic.in`, `upbhunaksha.gov.in`, `data.gov.in`, `api.open-meteo.com`, `api.postalpincode.in`, `ifsc.razorpay.com`, `uppolice.gov.in`, `services.ecourts.gov.in`.
 - Khatauni records shown are **uncertified extracts** for informational use only. Obtain certified copies from a Tehsil / CSC for court, bank, or official use.
+
+---
+
+## Licenses & Open-Source Attribution
+
+- **App License:** [MIT License](LICENSE)
+- **Noto Sans Devanagari** (`app/src/main/res/font/`) — SIL Open Font License 1.1 (OFL)
+- **Bank IFSC Database** (`assets/offline_db/ifsc_in.db.gz`) — RBI / NPCI public data via [`razorpay/ifsc`](https://github.com/razorpay/ifsc) (MIT License)
+- **Postal PIN Directory** (`assets/offline_db/pin_in.db.gz`) — India Post / `data.gov.in` (GODL-India)
+- **UP District Boundaries GeoJSON** (`res/raw/up_districts.geojson`) — Simplified from [DataMeet Maps](https://github.com/datameet/maps) / `udit-001/india-maps-data` (CC BY 2.5 India)
+- **ML Kit Document Scanner & Devanagari Text Recognition** — Google ML Kit
+- **Lottie Compose** — Airbnb (Apache License 2.0)
 
 ---
 

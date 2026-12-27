@@ -26,6 +26,14 @@ class ScreenStackSerializerTest {
             Screen.Jansunwai,
             Screen.Ecourts,
             Screen.Ncert,
+            Screen.StampDuty,
+            Screen.Glossary,
+            Screen.DistrictMap,
+            Screen.OcrScanner,
+            Screen.Weather("Pratapgarh"),
+            Screen.PostalPin("230001"),
+            Screen.Ifsc("SBIN0000157"),
+            Screen.Officers(district),
             Screen.Settings
         )
 

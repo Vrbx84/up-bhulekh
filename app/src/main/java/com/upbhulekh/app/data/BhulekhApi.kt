@@ -145,6 +145,7 @@ object BhulekhApi {
             jwtExpMs = savedExp
             hashed = hashOf(savedJwt)
         }
+        scope.launch { GeoCacheDb.seedDistricts(context.applicationContext, districts) }
     }
 
     /** Log in in the background so the first real call skips the ~2s login. */
@@ -497,30 +498,50 @@ object BhulekhApi {
     )
 
     suspend fun tehsils(districtCode: String): List<Tehsil> {
-        val arr = JSONArray(
-            cachedCall("/tehsils", mapOf("districtCode" to districtCode), 30 * DAY, 90 * DAY)
-        )
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            Tehsil(o.optString("tehsil_code_census"), o.optString("tname"), o.optString("tname_eng"))
-        }.sortedBy { it.hindi }
+        val ctx = appContext
+        return try {
+            val arr = JSONArray(
+                cachedCall("/tehsils", mapOf("districtCode" to districtCode), 30 * DAY, 90 * DAY)
+            )
+            val list = List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                Tehsil(o.optString("tehsil_code_census"), o.optString("tname"), o.optString("tname_eng"))
+            }.sortedBy { it.hindi }
+            if (ctx != null && list.isNotEmpty()) {
+                scope.launch { GeoCacheDb.saveTehsils(ctx, districtCode, list) }
+            }
+            list
+        } catch (e: Exception) {
+            val offline = ctx?.let { GeoCacheDb.loadTehsils(it, districtCode) }.orEmpty()
+            if (offline.isNotEmpty()) offline else throw e
+        }
     }
 
     suspend fun villages(districtCode: String, tehsilCode: String): List<Village> {
-        val arr = JSONArray(
-            cachedCall(
-                "/villagesRtk",
-                mapOf("districtCode" to districtCode, "tehsilCode" to tehsilCode),
-                30 * DAY, 90 * DAY
+        val ctx = appContext
+        return try {
+            val arr = JSONArray(
+                cachedCall(
+                    "/villagesRtk",
+                    mapOf("districtCode" to districtCode, "tehsilCode" to tehsilCode),
+                    30 * DAY, 90 * DAY
+                )
             )
-        )
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            Village(
-                o.optString("village_code_census"), o.optString("vname"),
-                o.optString("vname_eng"), o.optString("pname")
-            )
-        }.sortedBy { it.hindi }
+            val list = List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                Village(
+                    o.optString("village_code_census"), o.optString("vname"),
+                    o.optString("vname_eng"), o.optString("pname")
+                )
+            }.sortedBy { it.hindi }
+            if (ctx != null && list.isNotEmpty()) {
+                scope.launch { GeoCacheDb.saveVillages(ctx, tehsilCode, list) }
+            }
+            list
+        } catch (e: Exception) {
+            val offline = ctx?.let { GeoCacheDb.loadVillages(it, tehsilCode) }.orEmpty()
+            if (offline.isNotEmpty()) offline else throw e
+        }
     }
 
     /** Current fasli label, e.g. "2026-2027". Empty string if unavailable. */

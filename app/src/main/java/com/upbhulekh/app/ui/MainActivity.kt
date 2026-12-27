@@ -123,11 +123,13 @@ class MainActivity : ComponentActivity() {
                         is Screen.Khatauni -> KhatauniScreen(
                             preset = s.preset,
                             khasraMode = s.khasraMode,
+                            initialDistrict = s.initialDistrict,
                             onBack = { pop() }
                         )
                         is Screen.SavedPdfs -> SavedPdfsScreen(
                             onBack = { pop() },
-                            onOpenPdf = { title, uri -> push(Screen.PdfViewer(title, uri.toString())) }
+                            onOpenPdf = { title, uri -> push(Screen.PdfViewer(title, uri.toString())) },
+                            onOpenOcr = { push(Screen.OcrScanner) }
                         )
                         is Screen.PdfViewer -> PdfViewerScreen(
                             uriString = s.uriString,
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { pop() }
                         )
                         is Screen.Officers -> OfficerContactsScreen(
+                            initialDistrict = s.initialDistrict,
                             onBack = { pop() },
                             onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
@@ -152,13 +155,39 @@ class MainActivity : ComponentActivity() {
                             onBack = { pop() }
                         )
                         is Screen.Weather -> WeatherScreen(
+                            initialDistrictEnglish = s.initialDistrictEnglish,
                             onBack = { pop() }
                         )
                         is Screen.PostalPin -> PostalPinScreen(
+                            initialQuery = s.initialQuery,
                             onBack = { pop() }
                         )
                         is Screen.Ifsc -> IfscScreen(
+                            initialQuery = s.initialQuery,
                             onBack = { pop() }
+                        )
+                        is Screen.StampDuty -> StampDutyScreen(
+                            onBack = { pop() },
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
+                        )
+                        is Screen.Glossary -> LandGlossaryScreen(
+                            onBack = { pop() }
+                        )
+                        is Screen.DistrictMap -> UpDistrictMapScreen(
+                            onBack = { pop() },
+                            onOpenWeather = { en -> push(Screen.Weather(en)) },
+                            onOpenKhatauni = { d -> push(Screen.Khatauni(initialDistrict = d)) },
+                            onOpenOfficers = { d -> push(Screen.Officers(d)) },
+                            onOpenCircleRate = { push(Screen.CircleRate) },
+                            onOpenRegistry = { d -> push(Screen.Registry(d)) }
+                        )
+                        is Screen.OcrScanner -> OcrScreen(
+                            onBack = { pop() },
+                            onOpenPdf = { title, uri -> push(Screen.PdfViewer(title, uri.toString())) },
+                            onOpenIfsc = { code -> push(Screen.Ifsc(code)) },
+                            onOpenPin = { pin -> push(Screen.PostalPin(pin)) },
+                            onOpenEcourts = { push(Screen.Ecourts) },
+                            onOpenEdistrict = { push(Screen.EdistrictStatus) }
                         )
                         is Screen.UpPolice -> UpPoliceScreen(
                             onBack = { pop() },

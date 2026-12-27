@@ -199,7 +199,11 @@ internal fun HomeScreen(
                 "रजिस्ट्री व रिकॉर्ड" to listOf(
                     HomeItem("जमीन की रजिस्ट्री", "जिला/SRO/ग्राम चुनकर सूची देखें", PortalMode.HYBRID) { Screen.Registry() },
                     HomeItem("सर्कल रेट", "जिला/SRO चुनकर दर सूची देखें", PortalMode.NATIVE) { Screen.CircleRate },
-                    HomeItem("सेव PDF", "डाउनलोड की गई खतौनी PDF", PortalMode.LOCAL) { Screen.SavedPdfs },
+                    HomeItem("स्टाम्प ड्यूटी कैलकुलेटर", "2026 UP दरें: पुरुष/महिला/संयुक्त", PortalMode.LOCAL) { Screen.StampDuty },
+                    HomeItem("UP जिला मानचित्र (75)", "नक्शे से मौसम/खतौनी/अधिकारी खोलें", PortalMode.LOCAL) { Screen.DistrictMap },
+                    HomeItem("भूमि शब्दकोश / गाइड", "खाता, वरासत, धारा 24/34/80/116", PortalMode.LOCAL) { Screen.Glossary },
+                    HomeItem("दस्तावेज़ स्कैनर / OCR", "PDF स्कैन व ऑफ़लाइन हिंदी OCR", PortalMode.LOCAL) { Screen.OcrScanner },
+                    HomeItem("सेव PDF", "डाउनलोड व स्कैन की गई PDF", PortalMode.LOCAL) { Screen.SavedPdfs },
                     HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools }
                 )
             )
@@ -488,10 +492,14 @@ internal fun HomeScreen(
             subtitle = "PIN, IFSC, कैलकुलेटर व थीम",
             sections = listOf(
                 "नागरिक टूल्स व सेटिंग" to listOf(
-                    HomeItem("डाकघर / PIN कोड", "PIN या डाकघर नाम से ब्लॉक/जिला खोजें", PortalMode.NATIVE) { Screen.PostalPin },
-                    HomeItem("बैंक IFSC खोज", "शाखा पता, MICR, UPI/NEFT/RTGS", PortalMode.NATIVE) { Screen.Ifsc },
+                    HomeItem("डाकघर / PIN कोड", "ऑफ़लाइन 1.54L+ SQLite FTS5 + लाइव", PortalMode.HYBRID) { Screen.PostalPin() },
+                    HomeItem("बैंक IFSC खोज", "ऑफ़लाइन 1.83L+ शाखाएं, UPI/NEFT", PortalMode.HYBRID) { Screen.Ifsc() },
+                    HomeItem("स्टाम्प ड्यूटी कैलकुलेटर", "2026 UP दरें व महिला छूट गणना", PortalMode.LOCAL) { Screen.StampDuty },
+                    HomeItem("भूमि शब्दकोश / गाइड", "22 राजस्व शब्द व धाराएँ (सरल हिंदी)", PortalMode.LOCAL) { Screen.Glossary },
+                    HomeItem("दस्तावेज़ स्कैनर / OCR", "PDF स्कैन व ऑफ़लाइन हिंदी OCR", PortalMode.LOCAL) { Screen.OcrScanner },
+                    HomeItem("UP जिला मानचित्र (75)", "इंटरैक्टिव ऑफ़लाइन मानचित्र", PortalMode.LOCAL) { Screen.DistrictMap },
                     HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools },
-                    HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम व अपडेट", PortalMode.LOCAL) { Screen.Settings }
+                    HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम, बैकअप व लाइसेंस", PortalMode.LOCAL) { Screen.Settings }
                 )
             )
         )

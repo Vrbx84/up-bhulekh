@@ -246,6 +246,30 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
+                        "ओपन-सोर्स लाइसेंस व डेटा श्रेय",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text("• Noto Sans Devanagari — SIL Open Font License 1.1 (OFL)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• Bank IFSC DB — RBI / NPCI via razorpay/ifsc (MIT License)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• UP District Map — DataMeet Maps (CC BY 2.5 India)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• Postal PIN DB — India Post / data.gov.in (GODL-India)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• Document Scanner & Devanagari OCR — Google ML Kit", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• Lottie Compose — Airbnb (Apache License 2.0)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
                         "ऐप जानकारी",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,

@@ -96,11 +96,16 @@ object KhatauniPdf {
         fasli: String,
         owner: Owner,
         records: List<RecordRow>,
-        details: Map<String, RorDetail>
+        details: Map<String, RorDetail>,
+        context: Context? = null
     ) {
         val doc = PdfDocument()
         try {
-            val pager = Pager(doc)
+            val pager = Pager(
+                doc,
+                regularTypeface = PdfTypefaces.regular(context),
+                boldTypeface = PdfTypefaces.bold(context)
+            )
             drawDocument(pager, district, tehsil, village, fasli, owner, records, details)
             pager.finish()
             doc.writeTo(out)
@@ -280,7 +285,11 @@ object KhatauniPdf {
     // Page drawing helper (bitmap pages -> PdfDocument)
     // ------------------------------------------------------------------
 
-    private class Pager(private val doc: PdfDocument) {
+    private class Pager(
+        private val doc: PdfDocument,
+        private val regularTypeface: Typeface = Typeface.DEFAULT,
+        private val boldTypeface: Typeface = Typeface.DEFAULT_BOLD
+    ) {
         private var pageNumber = 1
         private var bitmap: Bitmap = newBitmap()
         private var canvas: Canvas = Canvas(bitmap)
@@ -340,7 +349,7 @@ object KhatauniPdf {
                 isAntiAlias = true
                 this.color = color
                 textSize = sizePt * SCALE
-                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                typeface = if (bold) boldTypeface else regularTypeface
             }
 
         /** Word-wrap [text] to [maxWidthPt]; explicit \n starts a new line. */

@@ -1,5 +1,6 @@
 package com.upbhulekh.app.ui
 
+import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -7,6 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -48,7 +57,7 @@ import java.util.Locale
 data class SavedPdf(val name: String, val uri: Uri, val modifiedMs: Long, val sizeBytes: Long)
 
 /**
- * Lists PDFs this app saved into Downloads (Khatauni-*.pdf).
+ * Lists PDFs this app saved into Downloads (Khatauni-*.pdf and UPInfoHub-Scan-*.pdf).
  * Android 10+: MediaStore query — an app can always see its own files
  * without any permission. Older Android: app-specific Download folder.
  */
@@ -62,10 +71,10 @@ suspend fun loadSavedPdfs(context: Context): List<SavedPdf> = withContext(Dispat
             MediaStore.Downloads.DATE_MODIFIED,
             MediaStore.Downloads.SIZE
         )
-        val selection = "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?"
+        val selection = "${MediaStore.Downloads.DISPLAY_NAME} LIKE ? OR ${MediaStore.Downloads.DISPLAY_NAME} LIKE ?"
         try {
             context.contentResolver.query(
-                collection, projection, selection, arrayOf("Khatauni-%.pdf"),
+                collection, projection, selection, arrayOf("Khatauni-%.pdf", "UPInfoHub-Scan-%.pdf"),
                 "${MediaStore.Downloads.DATE_MODIFIED} DESC"
             )?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
@@ -83,12 +92,14 @@ suspend fun loadSavedPdfs(context: Context): List<SavedPdf> = withContext(Dispat
                     )
                 }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Fall through to empty list; UI explains where PDFs live.
         }
     } else {
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        dir?.listFiles { f: File -> f.name.startsWith("Khatauni-") && f.name.endsWith(".pdf") }
+        dir?.listFiles { f: File ->
+            (f.name.startsWith("Khatauni-") || f.name.startsWith("UPInfoHub-Scan-")) && f.name.endsWith(".pdf")
+        }
             ?.sortedByDescending { it.lastModified() }
             ?.forEach { file ->
                 result.add(
@@ -114,7 +125,7 @@ private fun sharePdf(context: Context, pdf: SavedPdf) {
     }
     try {
         context.startActivity(Intent.createChooser(intent, "PDF भेजें"))
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         // No app to share with; ignore.
     }
 }
@@ -122,10 +133,55 @@ private fun sharePdf(context: Context, pdf: SavedPdf) {
 @Composable
 fun SavedPdfsScreen(
     onBack: () -> Unit,
-    onOpenPdf: ((String, Uri) -> Unit)? = null
+    onOpenPdf: ((String, Uri) -> Unit)? = null,
+    onOpenOcr: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pdfs by remember { mutableStateOf<List<SavedPdf>?>(null) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+
+    fun refreshList() {
+        scope.launch { pdfs = loadSavedPdfs(context) }
+    }
+
+    val scannerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { res ->
+        if (res.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(res.data) ?: return@rememberLauncherForActivityResult
+        val pdfUri = scanResult.pdf?.uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { saveScannedPdfToDownloads(context, pdfUri) }
+            }.onSuccess { (name, savedUri) ->
+                Toast.makeText(context, "स्कैन PDF सेव हो गई: $name", Toast.LENGTH_SHORT).show()
+                refreshList()
+                if (onOpenPdf != null) onOpenPdf(name, savedUri)
+                else KhatauniPdf.openPdf(context, savedUri)
+            }.onFailure {
+                scanError = "स्कैन PDF सेव नहीं हो सकी।"
+            }
+        }
+    }
+
+    fun startDocumentScanner() {
+        val activity = context as? Activity
+        if (activity == null) {
+            scanError = "स्कैनर शुरू नहीं हो सका।"
+            return
+        }
+        scanError = null
+        val scanner = GmsDocumentScanning.getClient(buildDocumentScannerOptions())
+        scanner.getStartScanIntent(activity)
+            .addOnSuccessListener { intentSender ->
+                scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+            }
+            .addOnFailureListener {
+                scanError = "इस डिवाइस में Google Play Services दस्तावेज़ स्कैनर उपलब्ध नहीं है।"
+            }
+    }
+
     LaunchedEffect(Unit) { pdfs = loadSavedPdfs(context) }
 
     Scaffold(
@@ -136,9 +192,28 @@ fun SavedPdfsScreen(
             Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { startDocumentScanner() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("दस्तावेज़ स्कैन करें (PDF)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+                if (onOpenOcr != null) {
+                    OutlinedButton(onClick = onOpenOcr) {
+                        Text("हिंदी OCR", fontSize = 12.5.sp)
+                    }
+                }
+            }
+            scanError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.5.sp)
+            }
             Text(
-                "इस app से डाउनलोड की गई खतौनी PDF (Downloads फोल्डर में)",
-                fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                "इस app से डाउनलोड या स्कैन की गई PDF (Downloads फोल्डर में — बिना CAMERA अनुमति के)",
+                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val list = pdfs
             when {
@@ -147,9 +222,9 @@ fun SavedPdfsScreen(
                     Spacer(Modifier.height(12.dp))
                     Text("अभी कोई PDF सेव नहीं है।", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "खतौनी में किसी खातेदार के नाम के पास लाल PDF बटन दबाएँ, " +
-                            "PDF यहाँ दिखने लगेगी।",
-                        fontSize = 15.sp
+                        "ऊपर 'दस्तावेज़ स्कैन करें (PDF)' दबाएँ या खतौनी में किसी खातेदार का PDF डाउनलोड करें — " +
+                            "फ़ाइल यहाँ दिखने लगेगी।",
+                        fontSize = 14.5.sp
                     )
                 }
                 else -> {

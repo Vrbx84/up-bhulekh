@@ -63,6 +63,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    androidResources {
+        noCompress += listOf("gz")
+    }
 }
 
 dependencies {
@@ -75,6 +79,13 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
+
+    // Offline Document Scanner (zero CAMERA permission — Play Services UI)
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    // Bundled on-device Devanagari + Latin OCR (100% offline)
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Lightweight Lottie vector animations
+    implementation("com.airbnb.android:lottie-compose:6.4.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

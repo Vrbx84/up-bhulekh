@@ -58,6 +58,7 @@ import java.util.Locale
 fun MandiRateScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val tts = rememberHindiTts()
 
     var selectedState by remember { mutableStateOf(MandiApi.loadSavedState(context)) }
     var showStatePicker by remember { mutableStateOf(false) }
@@ -221,6 +222,15 @@ fun MandiRateScreen(onBack: () -> Unit) {
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                            if (filteredRecords.isNotEmpty()) {
+                                val highlight = buildString {
+                                    append("${selectedState.hindi} के प्रमुख मंडी भाव। ")
+                                    filteredRecords.take(4).forEach { r ->
+                                        append("${r.commodity}, ${r.market}: न्यूनतम ${r.minPrice} रुपये, मॉडल भाव ${r.modalPrice} रुपये, अधिकतम ${r.maxPrice} रुपये प्रति क्विंटल। ")
+                                    }
+                                }
+                                SpeakButton(text = highlight, tts = tts, idleLabel = "मुख्य भाव सुनें")
                             }
                             if (res.isSampleKey) {
                                 Text(

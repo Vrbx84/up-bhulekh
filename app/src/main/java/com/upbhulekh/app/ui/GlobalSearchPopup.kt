@@ -329,7 +329,7 @@ fun GlobalSearchPopup(
                 }
                 val uri = withContext(Dispatchers.IO) {
                     KhatauniPdf.saveToDownloads(context, KhatauniPdf.fileName(v, owner)) { out ->
-                        KhatauniPdf.writePdf(out, d, t, v, fasli, owner, rows, map)
+                        KhatauniPdf.writePdf(out, d, t, v, fasli, owner, rows, map, context = context)
                     }
                 }
                 Toast.makeText(context, "PDF Downloads में सेव हुई", Toast.LENGTH_SHORT).show()
@@ -354,7 +354,7 @@ fun GlobalSearchPopup(
                 rorCache[rk] = det
                 val uri = withContext(Dispatchers.IO) {
                     KhatauniPdf.saveToDownloads(context, OriginalKhatauniPdf.fileName(v, r.khata)) { out ->
-                        OriginalKhatauniPdf.writePdf(out, d, t, v, fasli, r, det)
+                        OriginalKhatauniPdf.writePdf(out, d, t, v, fasli, r, det, context = context)
                     }
                 }
                 Toast.makeText(context, "मूल PDF Downloads में सेव हुई", Toast.LENGTH_SHORT).show()

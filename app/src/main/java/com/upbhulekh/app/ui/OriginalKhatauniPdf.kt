@@ -1,5 +1,6 @@
 package com.upbhulekh.app.ui
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -84,11 +85,16 @@ object OriginalKhatauniPdf {
         village: Village,
         fasli: String,
         record: RecordRow,
-        detail: RorDetail
+        detail: RorDetail,
+        context: Context? = null
     ) {
         val doc = PdfDocument()
         try {
-            val pager = Pager(doc)
+            val pager = Pager(
+                doc,
+                regularTypeface = PdfTypefaces.regular(context),
+                boldTypeface = PdfTypefaces.bold(context)
+            )
             drawDocument(pager, district, tehsil, village, fasli, record, detail)
             pager.finish()
             doc.writeTo(out)
@@ -344,7 +350,11 @@ object OriginalKhatauniPdf {
     // Page drawing helper (bitmap pages -> PdfDocument)
     // ------------------------------------------------------------------
 
-    private class Pager(private val doc: PdfDocument) {
+    private class Pager(
+        private val doc: PdfDocument,
+        private val regularTypeface: Typeface = Typeface.DEFAULT,
+        private val boldTypeface: Typeface = Typeface.DEFAULT_BOLD
+    ) {
         private var pageNumber = 1
         private var bitmap: Bitmap = newBitmap()
         private var canvas: Canvas = Canvas(bitmap)
@@ -362,7 +372,7 @@ object OriginalKhatauniPdf {
                 isAntiAlias = true
                 color = Color.argb(30, 110, 110, 110)
                 textSize = 64f * SCALE
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = boldTypeface
             }
             val text = "अप्रमाणित प्रति"
             val w = paint.measureText(text)
@@ -413,7 +423,7 @@ object OriginalKhatauniPdf {
                 isAntiAlias = true
                 this.color = color
                 textSize = sizePt * SCALE
-                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                typeface = if (bold) boldTypeface else regularTypeface
             }
 
         /** Word-wrap one segment line to [maxWidthPt], keeping colours. */
