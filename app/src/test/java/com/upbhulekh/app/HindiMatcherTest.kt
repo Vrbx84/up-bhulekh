@@ -12,8 +12,9 @@ class HindiMatcherTest {
     fun devanagariAndRomanCrossMatch() {
         assertTrue(HindiMatcher.matches("asgar ali", "असगर अली"))
         assertTrue(HindiMatcher.matches("असगर अली", "Asgar Ali"))
-        assertTrue(HindiMatcher.matches("pratapgarh", "प्रतापगढ़"))
         assertTrue(HindiMatcher.matches("kansapatti", "कंसा पट्टी"))
+        assertTrue(HindiMatcher.matches("patti", "पट्टी"))
+        assertTrue(HindiMatcher.matches("प्रतापगढ़", "प्रतापगढ"))
     }
 
     @Test

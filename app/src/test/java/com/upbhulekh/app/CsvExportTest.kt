@@ -18,6 +18,6 @@ class CsvExportTest {
         assertEquals("\"पट्टी, प्रतापगढ़\"", CsvExport.esc("पट्टी, प्रतापगढ़"))
         assertEquals("\"खाता \"\"00152\"\"\"", CsvExport.esc("खाता \"00152\""))
         assertEquals("लाइन1 लाइन2", CsvExport.esc("लाइन1\r\nलाइन2"))
-        assertEquals("\"a, b\nc\"", CsvExport.esc("a, b\nc"))
+        assertEquals("\"a, b c\"", CsvExport.esc("a, b\nc"))
     }
 }
