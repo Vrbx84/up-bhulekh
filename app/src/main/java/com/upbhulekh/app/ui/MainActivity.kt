@@ -575,6 +575,87 @@ private fun HomeScreen(
             )
         ),
         HomeCategoryTab(
+            id = "education",
+            title = "शिक्षा",
+            subtitle = "Sarkari Result, Jobs, Admit Card, Board",
+            sections = listOf(
+                "Sarkari Result सेक्शन" to listOf(
+                    HomeItem("Sarkari Result (होम)", "ताज़ा फॉर्म, रिज़ल्ट व सरकारी अपडेट", PortalMode.WEB) {
+                        Screen.Web("Sarkari Result", "https://sarkariresult.com.cm/")
+                    },
+                    HomeItem("लेटेस्ट जॉब्स (Latest Jobs)", "नई सरकारी भर्ती ऑनलाइन फॉर्म", PortalMode.WEB) {
+                        Screen.Web("Latest Jobs", "https://sarkariresult.com.cm/latest-jobs/")
+                    },
+                    HomeItem("रिज़ल्ट (Results)", "सरकारी परीक्षा व बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Results", "https://sarkariresult.com.cm/result/")
+                    },
+                    HomeItem("एडमिट कार्ड (Admit Card)", "परीक्षा प्रवेश-पत्र डाउनलोड", PortalMode.WEB) {
+                        Screen.Web("Admit Card", "https://sarkariresult.com.cm/admit-card/")
+                    },
+                    HomeItem("आंसर की (Answer Key)", "आधिकारिक उत्तर कुंजी देखें", PortalMode.WEB) {
+                        Screen.Web("Answer Key", "https://sarkariresult.com.cm/answer-key/")
+                    },
+                    HomeItem("एडमिशन (Admission)", "कॉलेज, पॉलिटेक्निक व प्रवेश फॉर्म", PortalMode.WEB) {
+                        Screen.Web("Admission", "https://sarkariresult.com.cm/admission/")
+                    },
+                    HomeItem("सिलेबस (Syllabus)", "परीक्षा पैटर्न व पाठ्यक्रम PDF", PortalMode.WEB) {
+                        Screen.Web("Syllabus", "https://sarkariresult.com.cm/syllabus/")
+                    }
+                ),
+                "UP भर्ती व परीक्षा बोर्ड" to listOf(
+                    HomeItem("UP पुलिस भर्ती (UPPRPB)", "सिपाही, SI व पुलिस भर्ती बोर्ड", PortalMode.WEB) {
+                        Screen.Web("UPPRPB भर्ती", "https://uppbpb.gov.in/")
+                    },
+                    HomeItem("UPSSSC पोर्टल", "PET, लेखपाल व समूह-ग भर्ती", PortalMode.WEB) {
+                        Screen.Web("UPSSSC", "https://upsssc.gov.in/")
+                    },
+                    HomeItem("UPPSC पोर्टल", "PCS, RO/ARO व राज्य सेवा परीक्षा", PortalMode.WEB) {
+                        Screen.Web("UPPSC", "https://uppsc.up.nic.in/")
+                    },
+                    HomeItem("UP पॉलिटेक्निक (JEECUP)", "डिप्लोमा प्रवेश परीक्षा व काउंसलिंग", PortalMode.WEB) {
+                        Screen.Web("JEECUP", "https://jeecup.admissions.nic.in/")
+                    },
+                    HomeItem("UP बोर्ड (UPMSP)", "कक्षा 10वीं / 12वीं बोर्ड रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("UPMSP Board", "https://upmsp.edu.in/")
+                    },
+                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण", PortalMode.WEB) {
+                        Screen.Web("UP रोजगार संगम", "https://sewayojan.up.nic.in/")
+                    }
+                ),
+                "केंद्रीय भर्ती व परीक्षा" to listOf(
+                    HomeItem("SSC पोर्टल", "CGL, CHSL, GD व MTS परीक्षा", PortalMode.WEB) {
+                        Screen.Web("SSC", "https://ssc.gov.in/")
+                    },
+                    HomeItem("UPSC पोर्टल", "IAS, NDA, CDS व सिविल सेवा", PortalMode.WEB) {
+                        Screen.Web("UPSC", "https://upsc.gov.in/")
+                    },
+                    HomeItem("रेलवे भर्ती (RRB Apply)", "Group D, NTPC, ALP व JE आवेदन", PortalMode.WEB) {
+                        Screen.Web("RRB Apply", "https://www.rrbapply.gov.in/")
+                    },
+                    HomeItem("NTA परीक्षा", "NEET, JEE Main व CUET पोर्टल", PortalMode.WEB) {
+                        Screen.Web("NTA", "https://nta.ac.in/")
+                    },
+                    HomeItem("बैंक भर्ती (IBPS)", "PO, Clerk व RRB बैंक परीक्षा", PortalMode.WEB) {
+                        Screen.Web("IBPS", "https://www.ibps.in/")
+                    }
+                ),
+                "स्कूल, छात्रवृत्ति व पढ़ाई" to listOf(
+                    HomeItem("CBSE बोर्ड / रिज़ल्ट", "CBSE नोटिस, 10वीं/12वीं परिणाम", PortalMode.WEB) {
+                        Screen.Web("CBSE", "https://www.cbse.gov.in/")
+                    },
+                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.WEB) {
+                        Screen.Web("UP छात्रवृत्ति", "https://scholarship.up.gov.in/")
+                    },
+                    HomeItem("NCERT किताबें", "कक्षा 1 से 12 तक मुफ्त PDF किताबें", PortalMode.WEB) {
+                        Screen.Web("NCERT", "https://ncert.nic.in/")
+                    },
+                    HomeItem("DIKSHA ई-लर्निंग", "सरकारी डिजिटल पढ़ाई व कोर्स", PortalMode.WEB) {
+                        Screen.Web("DIKSHA", "https://diksha.gov.in/")
+                    }
+                )
+            )
+        ),
+        HomeCategoryTab(
             id = "tools",
             title = "टूल्स व सेटिंग",
             subtitle = "PIN, IFSC, कैलकुलेटर व थीम",
