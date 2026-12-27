@@ -124,11 +124,17 @@ private enum class SearchMode(val hindi: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack: () -> Unit) {
+internal fun KhatauniScreen(
+    preset: Preset?,
+    khasraMode: Boolean = false,
+    initialDistrict: District? = null,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val tts = rememberHindiTts()
 
-    var district by remember { mutableStateOf(preset?.district) }
+    var district by remember { mutableStateOf(preset?.district ?: initialDistrict) }
     var tehsil by remember { mutableStateOf(preset?.tehsil) }
     var village by remember { mutableStateOf(preset?.village) }
     var tehsils by remember { mutableStateOf<List<Tehsil>>(emptyList()) }
@@ -166,6 +172,20 @@ internal fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack
                 block()
             } catch (e: Exception) {
                 error = "डेटा नहीं मिला। सर्वर धीमा है, कृपया फिर से कोशिश करें। (${e.message})"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(initialDistrict) {
+        if (preset == null && initialDistrict != null) {
+            loading = true
+            try {
+                tehsils = BhulekhApi.tehsils(initialDistrict.code)
+                BhulekhApi.prefetchTehsils(initialDistrict.code)
+            } catch (e: Exception) {
+                error = "तहसील सूची लोड नहीं हुई (${e.message})"
             } finally {
                 loading = false
             }
@@ -218,7 +238,7 @@ internal fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack
                     KhatauniPdf.saveToDownloads(
                         context, OriginalKhatauniPdf.fileName(v, record.khata)
                     ) { out ->
-                        OriginalKhatauniPdf.writePdf(out, d, t, v, fasli, record, detail)
+                        OriginalKhatauniPdf.writePdf(out, d, t, v, fasli, record, detail, context = context)
                     }
                 }
                 if (owner != null) markOpened(owner)
@@ -279,7 +299,7 @@ internal fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack
                 }
                 val uri = withContext(Dispatchers.IO) {
                     KhatauniPdf.saveToDownloads(context, KhatauniPdf.fileName(v, owner)) { out ->
-                        KhatauniPdf.writePdf(out, d, t, v, fasli, owner, ownerRecordList, details)
+                        KhatauniPdf.writePdf(out, d, t, v, fasli, owner, ownerRecordList, details, context = context)
                     }
                 }
                 markOpened(owner)
@@ -680,12 +700,14 @@ internal fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack
             buttons = {
                 val record = rorRecord
                 if (record != null) {
+                    val dName = district?.hindi.orEmpty()
+                    val tName = tehsil?.hindi.orEmpty()
+                    val vName = village?.hindi.orEmpty()
+                    val summary = ShareSummary.formatKhatauni(vName, tName, dName, detail)
+                    SpeakButton(text = summary, tts = tts)
+                    Spacer(Modifier.width(6.dp))
                     OutlinedButton(
                         onClick = {
-                            val dName = district?.hindi.orEmpty()
-                            val tName = tehsil?.hindi.orEmpty()
-                            val vName = village?.hindi.orEmpty()
-                            val summary = ShareSummary.formatKhatauni(vName, tName, dName, detail)
                             safeShareText(context, summary, "खतौनी सारांश शेयर करें")
                         }
                     ) {

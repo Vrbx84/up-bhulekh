@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +40,21 @@ import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.launch
 
 @Composable
-fun WeatherScreen(onBack: () -> Unit) {
+fun WeatherScreen(
+    initialDistrictEnglish: String? = null,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selected by remember { mutableStateOf<WeatherDistrict?>(null) }
+    val tts = rememberHindiTts()
+    val initialDistrict = remember(initialDistrictEnglish) {
+        if (initialDistrictEnglish.isNullOrBlank()) null
+        else WeatherApi.districts.firstOrNull {
+            it.english.equals(initialDistrictEnglish, ignoreCase = true) ||
+                it.hindi == initialDistrictEnglish
+        }
+    }
+    var selected by remember { mutableStateOf<WeatherDistrict?>(initialDistrict) }
     var showPicker by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -59,6 +71,13 @@ fun WeatherScreen(onBack: () -> Unit) {
             } finally {
                 loading = false
             }
+        }
+    }
+
+    LaunchedEffect(initialDistrict) {
+        if (initialDistrict != null) {
+            selected = initialDistrict
+            loadWeather(initialDistrict)
         }
     }
 
@@ -107,18 +126,35 @@ fun WeatherScreen(onBack: () -> Unit) {
             result?.let { res ->
                 item {
                     GlassCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        val isNight = remember(res.observedTime) {
+                            val hr = res.observedTime.substringAfter('T', "").take(2).toIntOrNull()
+                            hr != null && (hr < 6 || hr >= 19)
+                        }
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                "${res.district.hindi} • अभी का मौसम",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                "${res.temp}°C  •  ${WeatherApi.weatherLabelHi(res.code)}",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp
-                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                WeatherLottieAnimation(
+                                    wmoCode = res.code,
+                                    isNight = isNight,
+                                    size = 66.dp
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "${res.district.hindi} • अभी का मौसम",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.5.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        "${res.temp}°C  •  ${WeatherApi.weatherLabelHi(res.code)}",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 22.sp
+                                    )
+                                }
+                            }
                             Text(
                                 "महसूस: ${res.feelsLike}°C  •  नमी: ${res.humidity}%  •  हवा: ${res.windKmh} km/h  •  वर्षा: ${res.precipitation} mm",
                                 fontSize = 13.sp,
@@ -129,16 +165,22 @@ fun WeatherScreen(onBack: () -> Unit) {
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    safeShareText(
-                                        context,
-                                        ShareSummary.formatWeather(res),
-                                        "मौसम जानकारी शेयर करें"
-                                    )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SpeakButton(
+                                    text = ShareSummary.formatWeather(res),
+                                    tts = tts
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        safeShareText(
+                                            context,
+                                            ShareSummary.formatWeather(res),
+                                            "मौसम जानकारी शेयर करें"
+                                        )
+                                    }
+                                ) {
+                                    Text("WhatsApp / शेयर", fontSize = 12.5.sp)
                                 }
-                            ) {
-                                Text("WhatsApp / शेयर करें", fontSize = 12.5.sp)
                             }
                         }
                     }

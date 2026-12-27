@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -148,10 +149,14 @@ fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
+fun OfficerContactsScreen(
+    initialDistrict: District? = null,
+    onBack: () -> Unit,
+    onOpenWeb: (String, String) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var district by remember { mutableStateOf<District?>(null) }
+    var district by remember { mutableStateOf<District?>(initialDistrict) }
     var showPicker by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -181,6 +186,13 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
             } finally {
                 loading = false
             }
+        }
+    }
+
+    LaunchedEffect(initialDistrict) {
+        if (initialDistrict != null) {
+            district = initialDistrict
+            loadDirectory(initialDistrict)
         }
     }
 

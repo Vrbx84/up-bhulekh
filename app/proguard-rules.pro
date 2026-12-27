@@ -30,3 +30,14 @@
 -dontwarn org.openjsse.**
 -dontwarn javax.annotation.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
+
+# ML Kit Document Scanner & bundled Devanagari Text Recognition
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_text_common.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_text_devanagari.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_document_scanner.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn javax.imageio.**
+
+# Lottie runtime
+-keep class com.airbnb.lottie.** { *; }
