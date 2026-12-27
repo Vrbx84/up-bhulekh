@@ -639,6 +639,147 @@ private fun HomeScreen(
             )
         ),
         HomeCategoryTab(
+            id = "results",
+            title = "रिज़ल्ट व यूनिवर्सिटी",
+            subtitle = "सभी बोर्ड, यूनिवर्सिटी व कॉलेज (ऑफिशियल)",
+            sections = listOf(
+                "प्रमुख रिज़ल्ट व मार्कशीट" to listOf(
+                    HomeItem("UP बोर्ड रिज़ल्ट (10वीं/12वीं)", "UPMSP हाईस्कूल व इंटरमीडिएट परिणाम", PortalMode.WEB) {
+                        Screen.Web("UP Board Results", "https://upresults.nic.in/")
+                    },
+                    HomeItem("DigiLocker मार्कशीट", "डिजिटल प्रमाण-पत्र व मार्कशीट", PortalMode.WEB) {
+                        Screen.Web("DigiLocker Results", "https://results.digilocker.gov.in/")
+                    },
+                    HomeItem("भारत सरकार बोर्ड रिज़ल्ट", "केंद्रीय व राज्य बोर्ड पोर्टल", PortalMode.WEB) {
+                        Screen.Web("Govt Board Results", "https://boardresults.education.gov.in/")
+                    },
+                    HomeItem("CBSE रिज़ल्ट", "आधिकारिक CBSE परिणाम पोर्टल", PortalMode.WEB) {
+                        Screen.Web("CBSE Results", "https://results.cbse.nic.in/")
+                    },
+                    HomeItem("रोज़गार समाचार (Official)", "भारत सरकार की साप्ताहिक भर्ती सूचना", PortalMode.WEB) {
+                        Screen.Web("Employment News", "https://employmentnews.gov.in/")
+                    }
+                ),
+                "UP सरकारी यूनिवर्सिटी" to listOf(
+                    HomeItem("PRSU (रज्जू भैया, प्रयागराज)", "प्रतापगढ़/प्रयागराज क्षेत्र कॉलेज रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("PRSU Prayagraj", "https://prsuniv.ac.in/")
+                    },
+                    HomeItem("AKTU लखनऊ", "B.Tech, MBA, Pharmacy परिणाम", PortalMode.WEB) {
+                        Screen.Web("AKTU Lucknow", "https://aktu.ac.in/")
+                    },
+                    HomeItem("लखनऊ यूनिवर्सिटी", "UG / PG / सेमेस्टर रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("Lucknow University", "https://www.lkouniv.ac.in/")
+                    },
+                    HomeItem("CSJMU कानपुर", "कानपुर यूनिवर्सिटी परीक्षा व रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("CSJMU Kanpur", "https://kanpuruniversity.org/")
+                    },
+                    HomeItem("VBSPU जौनपुर", "पूर्वांचल यूनिवर्सिटी परिणाम", PortalMode.WEB) {
+                        Screen.Web("VBSPU Jaunpur", "https://www.vbspu.ac.in/")
+                    },
+                    HomeItem("MGKVP वाराणसी", "महात्मा गांधी काशी विद्यापीठ रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("MGKVP Varanasi", "https://www.mgkvp.ac.in/")
+                    },
+                    HomeItem("DDUGU गोरखपुर", "दीनदयाल उपाध्याय गोरखपुर Univ", PortalMode.WEB) {
+                        Screen.Web("DDUGU Gorakhpur", "https://ddugu.ac.in/")
+                    }
+                ),
+                "केंद्रीय यूनिवर्सिटी" to listOf(
+                    HomeItem("इलाहाबाद यूनिवर्सिटी (रिज़ल्ट)", "AU परीक्षा परिणाम पोर्टल", PortalMode.WEB) {
+                        Screen.Web("Allahabad Univ Result", "https://coe.allduniv.ac.in/result")
+                    },
+                    HomeItem("BHU (काशी हिंदू विश्वविद्यालय)", "BHU परीक्षा व छात्र पोर्टल", PortalMode.WEB) {
+                        Screen.Web("BHU Exam Portal", "https://bhu.ucanapply.com/")
+                    },
+                    HomeItem("AMU (अलीगढ़ मुस्लिम Univ)", "AMU परीक्षा नियंत्रक रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("AMU Results", "https://www.amucontrollerexams.com/")
+                    },
+                    HomeItem("DU (दिल्ली यूनिवर्सिटी)", "DU सेमेस्टर व परीक्षा रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("DU Exam Portal", "https://exam.du.ac.in/")
+                    },
+                    HomeItem("JNU (नई दिल्ली)", "JNU आधिकारिक पोर्टल", PortalMode.WEB) {
+                        Screen.Web("JNU", "https://www.jnu.ac.in/")
+                    },
+                    HomeItem("IGNOU (ओपन यूनिवर्सिटी)", "ग्रेड कार्ड व टर्म-एंड रिज़ल्ट", PortalMode.WEB) {
+                        Screen.Web("IGNOU", "https://www.ignou.ac.in/")
+                    }
+                ),
+                "ऑल-इंडिया राज्य बोर्ड रिज़ल्ट" to listOf(
+                    HomeItem("CISCE (ICSE / ISC)", "10वीं व 12वीं बोर्ड पोर्टल", PortalMode.WEB) {
+                        Screen.Web("CISCE", "https://www.cisce.org/")
+                    },
+                    HomeItem("बिहार बोर्ड (BSEB)", "मैट्रिक व इंटर परिणाम", PortalMode.WEB) {
+                        Screen.Web("Bihar Board", "https://biharboardonline.bihar.gov.in/")
+                    },
+                    HomeItem("उत्तराखंड बोर्ड (UBSE)", "UBSE परीक्षा परिणाम", PortalMode.WEB) {
+                        Screen.Web("UK Board", "https://ubse.uk.gov.in/")
+                    },
+                    HomeItem("मध्य प्रदेश (MPBSE)", "MP बोर्ड 10वीं/12वीं परिणाम", PortalMode.WEB) {
+                        Screen.Web("MP Board", "https://mpbse.nic.in/")
+                    },
+                    HomeItem("राजस्थान (RBSE)", "अजमेर बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Rajasthan Board", "https://rajeduboard.rajasthan.gov.in/")
+                    },
+                    HomeItem("छत्तीसगढ़ (CGBSE)", "CG बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("CG Board", "https://cgbse.nic.in/")
+                    },
+                    HomeItem("हरियाणा (BSEH)", "HBSE बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Haryana Board", "https://bseh.org.in/")
+                    },
+                    HomeItem("झारखंड (JAC)", "JAC बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Jharkhand Board", "https://jac.jharkhand.gov.in/")
+                    },
+                    HomeItem("पंजाब (PSEB)", "PSEB बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Punjab Board", "https://www.pseb.ac.in/")
+                    },
+                    HomeItem("हिमाचल प्रदेश (HPBOSE)", "HP बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("HP Board", "https://hpbose.org/")
+                    },
+                    HomeItem("जम्मू-कश्मीर (JKBOSE)", "JK बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("JK Board", "https://jkbose.nic.in/")
+                    },
+                    HomeItem("महाराष्ट्र (MSBSHSE)", "SSC / HSC बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Maharashtra Board", "https://mahahsscboard.in/")
+                    },
+                    HomeItem("गुजरात (GSEB)", "GSEB बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Gujarat Board", "https://www.gseb.org/")
+                    },
+                    HomeItem("गोवा (GBSHSE)", "गोवा बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("Goa Board", "https://www.gbshse.in/")
+                    },
+                    HomeItem("पश्चिम बंगाल 10वीं (WBBSE)", "Madhyamik बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("WBBSE", "https://wbbse.wb.gov.in/")
+                    },
+                    HomeItem("पश्चिम बंगाल 12वीं (WBCHSE)", "HS बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("WBCHSE", "https://wbchse.wb.gov.in/")
+                    },
+                    HomeItem("ओडिशा 10वीं (BSE)", "BSE ओडिशा परिणाम", PortalMode.WEB) {
+                        Screen.Web("BSE Odisha", "https://bseodisha.ac.in/")
+                    },
+                    HomeItem("ओडिशा 12वीं (CHSE)", "CHSE ओडिशा परिणाम", PortalMode.WEB) {
+                        Screen.Web("CHSE Odisha", "https://chseodisha.nic.in/")
+                    },
+                    HomeItem("असम 12वीं (AHSEC)", "AHSEC बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("AHSEC Assam", "https://ahsec.assam.gov.in/")
+                    },
+                    HomeItem("आंध्र प्रदेश (BSEAP)", "AP बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("AP Board", "https://www.bse.ap.gov.in/")
+                    },
+                    HomeItem("तेलंगाना (TSBIE)", "TS इंटर परिणाम", PortalMode.WEB) {
+                        Screen.Web("TSBIE Telangana", "https://tsbie.cgg.gov.in/")
+                    },
+                    HomeItem("कर्नाटक (KSEAB)", "SSLC / PUC परिणाम", PortalMode.WEB) {
+                        Screen.Web("Karnataka Board", "https://kseab.karnataka.gov.in/")
+                    },
+                    HomeItem("केरल (Pareeksha Bhavan)", "SSLC परिणाम", PortalMode.WEB) {
+                        Screen.Web("Kerala Board", "https://keralapareekshabhavan.in/")
+                    },
+                    HomeItem("तमिलनाडु (DGE)", "TN बोर्ड परिणाम", PortalMode.WEB) {
+                        Screen.Web("TN Board", "https://dge.tn.gov.in/")
+                    }
+                )
+            )
+        ),
+        HomeCategoryTab(
             id = "tools",
             title = "टूल्स व सेटिंग",
             subtitle = "PIN, IFSC, कैलकुलेटर व थीम",
