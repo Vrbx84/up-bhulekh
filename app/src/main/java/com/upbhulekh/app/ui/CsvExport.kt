@@ -21,7 +21,7 @@ import java.io.FileOutputStream
  */
 object CsvExport {
 
-    private fun esc(value: String?): String {
+    internal fun esc(value: String?): String {
         val s = (value ?: "").replace("\r\n", " ").replace("\n", " ").trim()
         return if (s.contains(',') || s.contains('"')) {
             "\"${s.replace("\"", "\"\"")}\""
