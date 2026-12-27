@@ -6,24 +6,37 @@
         </trust-anchors>
     </base-config>
     <!--
-        rccms.up.gov.in uses Let's Encrypt Generation Y (YR2 -> ISRG Root YR).
-        Some Android devices and older trust stores do not yet include ISRG Root YR,
-        causing "unable to get local issuer certificate". Trust the official public
-        ISRG Root YR root strictly for rccms.up.gov.in while keeping full TLS checks.
+        Official government / university portals using Let's Encrypt Generation Y
+        (YR1 / YR2 -> ISRG Root YR). Some Android devices do not yet ship ISRG Root YR
+        in system trust stores even though Chrome trusts it. Strictly domain-scoped.
     -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">rccms.up.gov.in</domain>
+        <domain includeSubdomains="false">upbhulekh.gov.in</domain>
+        <domain includeSubdomains="false">services.ecourts.gov.in</domain>
+        <domain includeSubdomains="false">jeecup.admissions.nic.in</domain>
+        <domain includeSubdomains="false">www.upsc.gov.in</domain>
+        <domain includeSubdomains="false">upsc.gov.in</domain>
+        <domain includeSubdomains="false">www.amucontrollerexams.com</domain>
+        <domain includeSubdomains="false">www.cbse.gov.in</domain>
+        <domain includeSubdomains="false">www.gbshse.in</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/isrg_root_yr" />
         </trust-anchors>
     </domain-config>
     <!--
-        jansunwai.up.nic.in uses Sectigo Public Server Authentication CA DV R36
-        chained to Sectigo Root R46. Trust strictly for jansunwai.up.nic.in.
+        Official government portals using Sectigo DV/OV R36 chained to Sectigo Root R46.
+        Strictly domain-scoped while keeping full TLS verification enabled.
     -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">jansunwai.up.nic.in</domain>
+        <domain includeSubdomains="false">nta.ac.in</domain>
+        <domain includeSubdomains="false">sewayojan.up.nic.in</domain>
+        <domain includeSubdomains="false">uppbpb.gov.in</domain>
+        <domain includeSubdomains="false">uppsc.up.nic.in</domain>
+        <domain includeSubdomains="false">ncs.gov.in</domain>
+        <domain includeSubdomains="false">www.ncs.gov.in</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/sectigo_r46" />
