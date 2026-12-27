@@ -33,8 +33,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,9 +164,26 @@ class MainActivity : ComponentActivity() {
                 GlassBackdrop {
                     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
                     var pendingSearch by remember { mutableStateOf<Triple<String, District?, Pair<Tehsil?, Village?>>?>(null) }
+                    val homeListState = rememberLazyListState()
+                    var selectedTabId by rememberSaveable { mutableStateOf("land") }
+                    var homeSearchText by rememberSaveable { mutableStateOf("") }
+                    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+                    LaunchedEffect(Unit) {
+                        val currentCode = AppStore.currentVersionCode(this@MainActivity)
+                        val info = AppStore.checkForAppUpdate()
+                        if (info != null && currentCode > 0 && info.buildNumber > currentCode) {
+                            updateInfo = info
+                        }
+                    }
                     BackHandler(enabled = screen !is Screen.Home) { screen = Screen.Home }
                     when (val s = screen) {
                         is Screen.Home -> HomeScreen(
+                            listState = homeListState,
+                            selectedTabId = selectedTabId,
+                            onSelectTab = { selectedTabId = it },
+                            searchText = homeSearchText,
+                            onSearchTextChange = { homeSearchText = it },
+                            updateInfo = updateInfo,
                             pendingSearch = pendingSearch,
                             onClearPendingSearch = { pendingSearch = null },
                             onOpen = { screen = it }
@@ -315,7 +335,62 @@ fun AppBar(
     }
 }
 
-private data class HomeItem(val title: String, val subtitle: String, val action: () -> Screen)
+private enum class PortalMode(val label: String) {
+    NATIVE("Native"),
+    HYBRID("Hybrid"),
+    WEB("Web"),
+    LOCAL("Offline")
+}
+
+private data class HomeItem(
+    val title: String,
+    val subtitle: String,
+    val mode: PortalMode,
+    val action: () -> Screen
+)
+
+@Composable
+private fun PortalModeBadge(mode: PortalMode) {
+    val isDark = LocalGlassPalette.current.isDark
+    val (bg, border, fg) = when (mode) {
+        PortalMode.NATIVE -> if (isDark) {
+            Triple(Color(0x2E22C55E), Color(0x7322C55E), Color(0xFF4ADE80))
+        } else {
+            Triple(Color(0x1F15803D), Color(0x5515803D), Color(0xFF15803D))
+        }
+        PortalMode.HYBRID -> if (isDark) {
+            Triple(Color(0x2EF59E0B), Color(0x73F59E0B), Color(0xFFFBBF24))
+        } else {
+            Triple(Color(0x1FB45309), Color(0x55B45309), Color(0xFFB45309))
+        }
+        PortalMode.WEB -> if (isDark) {
+            Triple(Color(0x2E38BDF8), Color(0x7338BDF8), Color(0xFF7DD3FC))
+        } else {
+            Triple(Color(0x1F0369A1), Color(0x550369A1), Color(0xFF0369A1))
+        }
+        PortalMode.LOCAL -> if (isDark) {
+            Triple(Color(0x24FFFFFF), Color(0x4DFFFFFF), Color(0xFFE2E8F0))
+        } else {
+            Triple(Color(0x180F172A), Color(0x3D0F172A), Color(0xFF334155))
+        }
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(0.8.dp, border, RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = mode.label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
 
 /** Scalable app category tab/folder — add any future portal as its own tab here. */
 private data class HomeCategoryTab(
@@ -329,13 +404,19 @@ private data class HomeCategoryTab(
 
 @Composable
 private fun HomeScreen(
+    listState: LazyListState,
+    selectedTabId: String,
+    onSelectTab: (String) -> Unit,
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    updateInfo: UpdateInfo?,
     pendingSearch: Triple<String, District?, Pair<Tehsil?, Village?>>? = null,
     onClearPendingSearch: () -> Unit = {},
     onOpen: (Screen) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val recent = remember { loadRecent(context) }
-    var searchText by remember { mutableStateOf("") }
     var showSearchPopup by remember { mutableStateOf(false) }
     var popupQuery by remember { mutableStateOf("") }
     var popupDistrict by remember { mutableStateOf<District?>(null) }
@@ -344,7 +425,6 @@ private fun HomeScreen(
     var favVillages by remember { mutableStateOf(AppStore.loadFavoriteVillages(context)) }
     var favOwners by remember { mutableStateOf(AppStore.loadFavoriteOwners(context)) }
     var alertCount by remember { mutableStateOf(AppStore.loadMonitored(context).count { it.lastChanges.isNotEmpty() }) }
-    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
 
     fun refreshPins() {
         favVillages = AppStore.loadFavoriteVillages(context)
@@ -362,20 +442,12 @@ private fun HomeScreen(
             onClearPendingSearch()
         }
     }
-    LaunchedEffect(Unit) {
-        val currentCode = AppStore.currentVersionCode(context)
-        val info = AppStore.checkForAppUpdate()
-        if (info != null && currentCode > 0 && info.buildNumber > currentCode) {
-            updateInfo = info
-        }
-    }
     LaunchedEffect(recent) {
         recent?.let {
             BhulekhApi.prefetchOwners(it.district.code, it.village.code)
             BhulekhApi.prefetchFasli(it.village.code, it.district.code)
         }
     }
-    var selectedTabId by remember { mutableStateOf("land") }
     val categoryTabs: List<HomeCategoryTab> = listOf(
         HomeCategoryTab(
             id = "land",
@@ -383,30 +455,32 @@ private fun HomeScreen(
             subtitle = "खतौनी, खसरा, नक्शा, वाद, वरासत, रजिस्ट्री",
             sections = listOf(
                 "खतौनी व मॉनिटर" to listOf(
-                    HomeItem("खतौनी", "जमीन का खतौनी विवरण देखें") { Screen.Khatauni() },
-                    HomeItem("खसरा देखें", "गाटा संख्या से खाता व खातेदार") { Screen.Khatauni(khasraMode = true) },
+                    HomeItem("खतौनी", "जमीन का खतौनी विवरण देखें", PortalMode.NATIVE) { Screen.Khatauni() },
+                    HomeItem("खसरा देखें", "गाटा संख्या से खाता व खातेदार", PortalMode.NATIVE) { Screen.Khatauni(khasraMode = true) },
                     HomeItem(
                         "पिछली देखी गई खतौनी",
                         if (recent != null) "अंतिम: ${recent.village.hindi} (${recent.tehsil.hindi})"
-                        else "अभी कोई ग्राम नहीं देखा"
+                        else "अभी कोई ग्राम नहीं देखा",
+                        PortalMode.NATIVE
                     ) { Screen.Khatauni(recent) },
                     HomeItem(
                         if (alertCount > 0) "खतौनी मॉनिटर ($alertCount)" else "खतौनी मॉनिटर",
-                        "पिन ग्राम/खातेदार व बदलाव जांच"
+                        "पिन ग्राम/खातेदार व बदलाव जांच",
+                        PortalMode.NATIVE
                     ) { Screen.Monitor }
                 ),
                 "नक्शा, वाद व वरासत" to listOf(
-                    HomeItem("भू-नक्शा", "ग्राम/गाटा चुनकर नक्शा देखें") { Screen.Naksha() },
-                    HomeItem("वाद स्थिति", "कंप्यूटरीकृत वाद संख्या से") { Screen.Vaad(0) },
-                    HomeItem("गाटा द्वारा वाद", "जिला/तहसील/ग्राम/गाटा से") { Screen.Vaad(1) },
-                    HomeItem("वादी/प्रतिवादी वाद", "नाम से वाद खोजें") { Screen.Vaad(2) },
-                    HomeItem("वरासत स्थिति", "आवेदन संख्या से स्थिति देखें") { Screen.Varasat }
+                    HomeItem("भू-नक्शा", "ग्राम/गाटा चुनकर नक्शा देखें", PortalMode.NATIVE) { Screen.Naksha() },
+                    HomeItem("वाद स्थिति", "कंप्यूटरीकृत वाद संख्या से", PortalMode.NATIVE) { Screen.Vaad(0) },
+                    HomeItem("गाटा द्वारा वाद", "जिला/तहसील/ग्राम/गाटा से", PortalMode.NATIVE) { Screen.Vaad(1) },
+                    HomeItem("वादी/प्रतिवादी वाद", "नाम से वाद खोजें", PortalMode.NATIVE) { Screen.Vaad(2) },
+                    HomeItem("वरासत स्थिति", "आवेदन संख्या से स्थिति देखें", PortalMode.NATIVE) { Screen.Varasat }
                 ),
                 "रजिस्ट्री व रिकॉर्ड" to listOf(
-                    HomeItem("जमीन की रजिस्ट्री", "जिला/SRO/ग्राम चुनकर सूची देखें") { Screen.Registry() },
-                    HomeItem("सर्कल रेट", "जिला/SRO चुनकर दर सूची देखें") { Screen.CircleRate },
-                    HomeItem("सेव PDF", "डाउनलोड की गई खतौनी PDF") { Screen.SavedPdfs },
-                    HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा") { Screen.Tools }
+                    HomeItem("जमीन की रजिस्ट्री", "जिला/SRO/ग्राम चुनकर सूची देखें", PortalMode.HYBRID) { Screen.Registry() },
+                    HomeItem("सर्कल रेट", "जिला/SRO चुनकर दर सूची देखें", PortalMode.NATIVE) { Screen.CircleRate },
+                    HomeItem("सेव PDF", "डाउनलोड की गई खतौनी PDF", PortalMode.LOCAL) { Screen.SavedPdfs },
+                    HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools }
                 )
             )
         ),
@@ -416,7 +490,7 @@ private fun HomeScreen(
             subtitle = "ताज़ा दैनिक मंडी रेट",
             sections = listOf(
                 "मंडी सेवाएं" to listOf(
-                    HomeItem("मंडी भाव (दैनिक)", "ताज़ा कृषि मंडी रेट देखें") { Screen.MandiRate }
+                    HomeItem("मंडी भाव (दैनिक)", "ताज़ा कृषि मंडी रेट देखें", PortalMode.NATIVE) { Screen.MandiRate }
                 )
             )
         ),
@@ -426,49 +500,49 @@ private fun HomeScreen(
             subtitle = "जनसुनवाई, PM-Kisan, राशन, बिजली, वोटर",
             sections = listOf(
                 "शिकायत व प्रमाण-पत्र" to listOf(
-                    HomeItem("जनसुनवाई / IGRS (Native)", "शिकायत संख्या व मोबाइल से स्थिति") { Screen.Jansunwai },
-                    HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें") { Screen.EdistrictStatus },
-                    HomeItem("राजस्व अधिकारी संपर्क", "जिला चुनकर संपर्क सूची देखें") { Screen.Officers },
-                    HomeItem("eDistrict / eSathi UP", "आय, जाति, निवास सेवाएं (वेब)") {
+                    HomeItem("जनसुनवाई / IGRS", "शिकायत संख्या व मोबाइल से स्थिति", PortalMode.NATIVE) { Screen.Jansunwai },
+                    HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें", PortalMode.WEB) { Screen.EdistrictStatus },
+                    HomeItem("राजस्व अधिकारी संपर्क", "जिला चुनकर संपर्क सूची देखें", PortalMode.WEB) { Screen.Officers },
+                    HomeItem("eDistrict / eSathi UP", "आय, जाति, निवास सेवाएं (वेब)", PortalMode.WEB) {
                         Screen.Web("eDistrict / eSathi UP", "https://edistrict.up.gov.in/")
                     }
                 ),
                 "किसान, राशन व पंचायत" to listOf(
-                    HomeItem("PM-Kisan सम्मान निधि", "किसान किस्त व Beneficiary स्टेटस") {
+                    HomeItem("PM-Kisan सम्मान निधि", "किसान किस्त व Beneficiary स्टेटस", PortalMode.WEB) {
                         Screen.Web("PM-Kisan सम्मान निधि", "https://pmkisan.gov.in/")
                     },
-                    HomeItem("UP राशन कार्ड (FCS)", "राशन कार्ड सूची व पात्रता देखें") {
+                    HomeItem("UP राशन कार्ड (FCS)", "राशन कार्ड सूची व पात्रता देखें", PortalMode.WEB) {
                         Screen.Web("UP राशन कार्ड (FCS)", "https://fcs.up.gov.in/")
                     },
-                    HomeItem("eGramSwaraj / पंचायत", "ग्राम पंचायत कार्य व भुगतान रिपोर्ट") {
+                    HomeItem("eGramSwaraj / पंचायत", "ग्राम पंचायत कार्य व भुगतान रिपोर्ट", PortalMode.WEB) {
                         Screen.Web("eGramSwaraj / पंचायत", "https://egramswaraj.gov.in/")
                     },
-                    HomeItem("परिवार आईडी (Family ID)", "एक परिवार एक पहचान पंजीकरण") {
+                    HomeItem("परिवार आईडी (Family ID)", "एक परिवार एक पहचान पंजीकरण", PortalMode.WEB) {
                         Screen.Web("परिवार आईडी (Family ID)", "https://familyid.up.gov.in/")
                     }
                 ),
                 "शिक्षा, पेंशन व रोजगार" to listOf(
-                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस") {
+                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.WEB) {
                         Screen.Web("UP छात्रवृत्ति", "https://scholarship.up.gov.in/")
                     },
-                    HomeItem("UP पेंशन पोर्टल (SSPY)", "वृद्धावस्था, विधवा व दिव्यांग पेंशन") {
+                    HomeItem("UP पेंशन पोर्टल (SSPY)", "वृद्धावस्था, विधवा व दिव्यांग पेंशन", PortalMode.WEB) {
                         Screen.Web("UP पेंशन पोर्टल (SSPY)", "https://sspy-up.gov.in/")
                     },
-                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण") {
+                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण", PortalMode.WEB) {
                         Screen.Web("UP रोजगार संगम", "https://sewayojan.up.nic.in/")
                     }
                 ),
                 "अन्य उपयोगी पोर्टल" to listOf(
-                    HomeItem("UP बिजली बिल (UPPCL)", "बिजली बिल देखें और भुगतान करें") {
+                    HomeItem("UP बिजली बिल (UPPCL)", "बिजली बिल देखें और भुगतान करें", PortalMode.WEB) {
                         Screen.Web("UP बिजली बिल (UPPCL)", "https://uppcl.org/")
                     },
-                    HomeItem("वोटर पोर्टल (ECI)", "मतदाता सूची, EPIC व फॉर्म स्थिति") {
+                    HomeItem("वोटर पोर्टल (ECI)", "मतदाता सूची, EPIC व फॉर्म स्थिति", PortalMode.WEB) {
                         Screen.Web("वोटर पोर्टल (ECI)", "https://voters.eci.gov.in/")
                     },
-                    HomeItem("जनसुनवाई (वेब पोर्टल)", "ऑनलाइन शिकायत व निस्तारण") {
+                    HomeItem("जनसुनवाई (वेब पोर्टल)", "ऑनलाइन शिकायत व निस्तारण", PortalMode.WEB) {
                         Screen.Web("जनसुनवाई / IGRS", "https://jansunwai.up.nic.in/")
                     },
-                    HomeItem("UP भूलेख (ऑफिशियल वेब)", "सीधा आधिकारिक पोर्टल खोलें") {
+                    HomeItem("UP भूलेख (ऑफिशियल वेब)", "सीधा आधिकारिक पोर्टल खोलें", PortalMode.WEB) {
                         Screen.Web("UP भूलेख (ऑफिशियल वेब)", "https://upbhulekh.gov.in/")
                     }
                 )
@@ -480,8 +554,8 @@ private fun HomeScreen(
             subtitle = "यूनिट कनवर्टर व थीम",
             sections = listOf(
                 "टूल्स व सेटिंग" to listOf(
-                    HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा") { Screen.Tools },
-                    HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम व अपडेट") { Screen.Settings }
+                    HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools },
+                    HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम व अपडेट", PortalMode.LOCAL) { Screen.Settings }
                 )
             )
         )
@@ -503,7 +577,8 @@ private fun HomeScreen(
         }
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 6.dp),
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             updateInfo?.let { info ->
@@ -542,7 +617,7 @@ private fun HomeScreen(
                         ) {
                             OutlinedTextField(
                                 value = searchText,
-                                onValueChange = { searchText = it },
+                                onValueChange = onSearchTextChange,
                                 label = { Text("नाम खोजें") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
@@ -604,7 +679,12 @@ private fun HomeScreen(
                                     ) else Modifier
                                 ),
                             shape = RoundedCornerShape(18.dp),
-                            onClick = { selectedTabId = tab.id }
+                            onClick = {
+                                if (selectedTabId != tab.id) {
+                                    onSelectTab(tab.id)
+                                    scope.launch { listState.scrollToItem(0) }
+                                }
+                            }
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 Text(
@@ -646,18 +726,25 @@ private fun HomeScreen(
                                 shape = RoundedCornerShape(18.dp),
                                 onClick = { onOpen(item.action()) }
                             ) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Text(
-                                        item.title,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        item.subtitle, fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Column(
+                                    modifier = Modifier.fillMaxHeight().padding(12.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(
+                                            item.title,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            item.subtitle, fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    PortalModeBadge(item.mode)
                                 }
                             }
                         }
