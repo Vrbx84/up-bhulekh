@@ -3,16 +3,22 @@ package com.upbhulekh.app.ui
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -22,7 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
+import com.upbhulekh.app.data.EdistrictStatusHelper
+import com.upbhulekh.app.data.HindiMatcher
+import com.upbhulekh.app.data.OfficerDirectoryApi
+import com.upbhulekh.app.data.OfficerDirectoryResult
 import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -41,13 +53,16 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * आय/जाति/निवास status: eDistrict portal requires a human captcha, so the
- * status itself cannot be fetched natively. The user types the SRN /
- * application number here and we open the portal status page with it
- * pre-filled — only the captcha remains for the user to type there.
+ * आय/जाति/निवास status helper screen.
+ * Distinguishes SRN (Application Status) from Certificate Number (Verification),
+ * shows the 8 standard Hindi application stages, Janhit Guarantee Act 2011 SLA,
+ * helpline 0522-2304706, and opens the official status page in WebScreen.
+ * (Live OkHttp scraping stays deferred because edistrict.up.gov.in timed out
+ * during probe; never fabricate undocumented form endpoints.)
  */
 @Composable
 fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
+    val context = LocalContext.current
     var srn by remember { mutableStateOf("") }
     Scaffold(
         containerColor = Color.Transparent,
@@ -59,8 +74,8 @@ fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "अपना आवेदन संख्या / SRN डालें। पोर्टल पर सिर्फ कैप्चा भरना बाकी रहेगा।",
-                fontSize = 16.sp
+                "आवेदन संख्या / SRN (Service Request Number) डालें — यह प्रमाण-पत्र संख्या (Certificate Verification) से अलग होता है।",
+                fontSize = 14.5.sp
             )
             OutlinedTextField(
                 value = srn, onValueChange = { srn = it },
@@ -69,46 +84,104 @@ fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
             )
             Button(
                 onClick = {
-                    val encoded = URLEncoder.encode(srn.trim(), "UTF-8")
+                    val clean = EdistrictStatusHelper.normalizeSrn(srn)
+                    val encoded = URLEncoder.encode(clean, "UTF-8")
                     onOpenWeb(
                         "आवेदन स्थिति",
-                        "https://edistrict.up.gov.in/edistrict/showStatushome.aspx?application_no=$encoded"
+                        "${EdistrictStatusHelper.STATUS_PAGE_URL}?application_no=$encoded"
                     )
                 },
                 enabled = srn.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            ) { Text("स्थिति देखें", fontSize = 17.sp) }
+            ) { Text("स्थिति देखें (पोर्टल पर)", fontSize = 16.sp) }
             OutlinedButton(
-                onClick = { onOpenWeb("ई-डिस्ट्रिक्ट", "https://edistrict.up.gov.in/") },
+                onClick = { onOpenWeb("ई-डिस्ट्रिक्ट", EdistrictStatusHelper.PORTAL_URL) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { Text("ई-डिस्ट्रिक्ट पोर्टल खोलें") }
+
+            GlassCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "आवेदन स्थिति के 8 मानक चरण",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    EdistrictStatusHelper.standardStages.forEach { st ->
+                        Text(
+                            "• ${st.hindiLabel} (${st.englishKey}) — ${st.descriptionHi}",
+                            fontSize = 12.5.sp
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        EdistrictStatusHelper.SLA_NOTE_HI,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            GlassCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("UP eDistrict हेल्पलाइन", fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                    Text("फोन: ${EdistrictStatusHelper.HELPLINE_DISPLAY}", fontSize = 14.sp)
+                    OutlinedButton(onClick = {
+                        safeDial(context, EdistrictStatusHelper.HELPLINE_NUMBER)
+                    }) { Text("हेल्पलाइन पर कॉल करें") }
+                }
+            }
+
             Text(
-                "नोट: स्थिति देखने के लिए पोर्टल कैप्चा मांगता है, इसलिए यह जानकारी " +
-                    "app के अंदर सीधे नहीं आ सकती।",
-                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                "नोट: edistrict.up.gov.in का लाइव फॉर्म रिस्पॉन्स जांच के समय अनुपलब्ध रहा, इसलिए स्थिति अभी सुरक्षित रूप से इन-ऐप वेबसाइट पर खुलती है।",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
-/** District NIC website slug, e.g. Pratapgarh -> pratapgarh.nic.in */
-private fun districtNicSlug(district: District): String = when (district.english) {
-    "Mahrajganj" -> "maharajganj"
-    "Gautam Buddha Nagar" -> "gbnagar"
-    else -> district.english.lowercase().filter { it in 'a'..'z' }
-}
-
 /**
- * राजस्व अधिकारी संपर्क: there is no single statewide directory; each
- * district NIC website publishes its own contact directory (DM, ADM,
- * SDM, Tehsildar with official numbers). Pick a district here and the
- * directory opens in-app. State-level help contacts are shown natively.
+ * राजस्व अधिकारी संपर्क — NATIVE S3WaaS WordPress table scraper (`*.nic.in`)
+ * with offline SharedPreferences cache, live search filter, 1-tap Call/Email,
+ * and WebScreen fallback for districts whose directory uses custom layouts.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var district by remember { mutableStateOf<District?>(null) }
     var showPicker by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<OfficerDirectoryResult?>(null) }
+    var filterQuery by remember { mutableStateOf("") }
+
+    fun loadDirectory(d: District) {
+        val slug = OfficerDirectoryApi.districtSlug(d)
+        val cached = OfficerDirectoryApi.loadCache(context, slug)
+        if (cached != null) result = cached
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                val live = OfficerDirectoryApi.fetchDirectory(d)
+                if (live.officers.isNotEmpty()) {
+                    result = live
+                    OfficerDirectoryApi.saveCache(context, live)
+                } else if (cached == null) {
+                    result = live
+                    error = "इस जिले की तालिका स्वतः नहीं पढ़ी जा सकी — नीचे 'वेबसाइट पर खोलें' दबाएं।"
+                }
+            } catch (_: Exception) {
+                if (cached == null) {
+                    error = "संपर्क सूची लोड नहीं हुई। कृपया 'वेबसाइट पर खोलें' दबाएं।"
+                }
+            } finally {
+                loading = false
+            }
+        }
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -120,25 +193,98 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "जिला चुनें — उस जिले के अधिकारियों (DM, ADM, SDM, तहसीलदार) " +
-                    "की संपर्क सूची खुलेगी।",
-                fontSize = 16.sp
+                "जिला चुनें — उस जिले के अधिकारियों (DM, ADM, SDM, तहसीलदार) की संपर्क सूची ऐप के अंदर ही खुलेगी।",
+                fontSize = 14.5.sp
             )
             SelectField("जिला (Jila)", district?.hindi ?: "जिला चुनें") { showPicker = true }
-            Button(
-                onClick = {
-                    val d = district ?: return@Button
-                    onOpenWeb(
-                        "अधिकारी संपर्क - ${d.hindi}",
-                        "https://${districtNicSlug(d)}.nic.in/contact-directory/"
-                    )
-                },
-                enabled = district != null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            ) { Text("संपर्क सूची खोलें", fontSize = 17.sp) }
 
-            Spacer(Modifier.height(8.dp))
-            Text("राज्य स्तर की सहायता", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            val d = district
+            if (d != null) {
+                val fallbackUrl = result?.sourceUrl?.takeIf { it.isNotBlank() }
+                    ?: "https://${OfficerDirectoryApi.districtSlug(d)}.nic.in/contact-directory/"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !loading,
+                        onClick = { loadDirectory(d) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (loading) "लोड..." else "ताज़ा करें") }
+                    OutlinedButton(onClick = {
+                        onOpenWeb("अधिकारी संपर्क - ${d.hindi}", fallbackUrl)
+                    }) { Text("वेबसाइट") }
+                }
+            }
+
+            if (loading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("जिला NIC पोर्टल से संपर्क सूची लोड हो रही है...", fontSize = 13.sp)
+                }
+            }
+
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            }
+
+            result?.let { dir ->
+                if (dir.officers.isNotEmpty()) {
+                    val dateNote = if (dir.fromCache && dir.fetchedAtMs > 0L) {
+                        val dt = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date(dir.fetchedAtMs))
+                        " • ऑफलाइन कैश ($dt)"
+                    } else ""
+                    Text(
+                        "अधिकारी (${dir.officers.size})$dateNote",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    OutlinedTextField(
+                        value = filterQuery,
+                        onValueChange = { filterQuery = it },
+                        label = { Text("नाम / पद खोजें") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val filtered = if (filterQuery.isBlank()) dir.officers else dir.officers.filter { o ->
+                        HindiMatcher.matches(filterQuery.trim(), "${o.name} ${o.designation} ${o.address}")
+                    }
+                    filtered.take(100).forEach { o ->
+                        GlassCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(o.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                                if (o.designation.isNotBlank()) {
+                                    Text(o.designation, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                                if (o.address.isNotBlank()) {
+                                    Text(o.address, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    o.phones.take(3).forEach { ph ->
+                                        OutlinedButton(onClick = { safeDial(context, ph) }) {
+                                            Text("कॉल: $ph", fontSize = 11.5.sp)
+                                        }
+                                    }
+                                    if (o.email.isNotBlank()) {
+                                        OutlinedButton(onClick = { safeEmail(context, o.email) }) {
+                                            Text("ईमेल", fontSize = 11.5.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (filtered.isEmpty()) {
+                        Text("कोई अधिकारी नहीं मिला।", fontSize = 13.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Text("राज्य स्तर की सहायता", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("भूलेख कंप्यूटर सेल, राजस्व परिषद, लखनऊ", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -158,9 +304,8 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
                 }
             }
             Text(
-                "नोट: अधिकारियों के नंबर तबादले से बदलते रहते हैं, इसलिए सूची " +
-                    "जिले की सरकारी वेबसाइट से ही खुलती है।",
-                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                "नोट: अधिकारियों के नंबर तबादले से बदलते रहते हैं — ताज़ा विवरण के लिए 'ताज़ा करें' या 'वेबसाइट' बटन दबाएं।",
+                fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -170,8 +315,13 @@ fun OfficerContactsScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
             "जिला चुनें", BhulekhApi.districts,
             { "${it.hindi} (${it.english})" },
             onDismiss = { showPicker = false }
-        ) {
-            district = it; showPicker = false
+        ) { picked ->
+            district = picked
+            showPicker = false
+            filterQuery = ""
+            result = null
+            error = null
+            loadDirectory(picked)
         }
     }
 }
