@@ -71,14 +71,29 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
-      - name: Prepare Release APK
-        run: cp app/build/outputs/apk/release/app-release.apk UPInfoHub-v1.12.${{ github.run_number }}.apk
+      - name: Prepare Release APK & SHA-256 Checksum
+        id: pkg
+        run: |
+          APK="UPInfoHub-v1.12.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          sha256sum "$APK" > "${APK}.sha256"
+          HASH=$(awk '{print $1}' "${APK}.sha256")
+          echo "sha256=$HASH" >> "$GITHUB_OUTPUT"
+          echo "APK=$APK SHA-256=$HASH"
+          cat "${APK}.sha256"
 
-      - name: Upload Release APK Artifact
+      - name: Check Native Libraries (16 KB Page Size Note)
+        run: |
+          SO_COUNT=$(unzip -l "UPInfoHub-v1.12.${{ github.run_number }}.apk" | grep -c '\.so$' || true)
+          echo "Native .so libraries bundled in APK: $SO_COUNT"
+
+      - name: Upload Release APK & Checksum Artifact
         uses: actions/upload-artifact@v4
         with:
           name: up-info-hub-release-apk
-          path: UPInfoHub-v1.12.${{ github.run_number }}.apk
+          path: |
+            UPInfoHub-v1.12.${{ github.run_number }}.apk
+            UPInfoHub-v1.12.${{ github.run_number }}.apk.sha256
           retention-days: 30
 
   release:
@@ -93,10 +108,18 @@ jobs:
         with:
           name: up-info-hub-release-apk
 
+      - name: Read SHA-256 Checksum
+        id: hash
+        run: |
+          HASH=$(awk '{print $1}' "UPInfoHub-v1.12.${{ github.run_number }}.apk.sha256")
+          echo "sha256=$HASH" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: UPInfoHub-v1.12.${{ github.run_number }}.apk
+          files: |
+            UPInfoHub-v1.12.${{ github.run_number }}.apk
+            UPInfoHub-v1.12.${{ github.run_number }}.apk.sha256
           tag_name: v${{ github.run_number }}
           name: UP Info Hub - v1.12.${{ github.run_number }}
           body: |
@@ -104,8 +127,9 @@ jobs:
 
             **Version:** `1.12.${{ github.run_number }}`
             **Commit:** ${{ github.sha }}
+            **SHA-256:** `${{ steps.hash.outputs.sha256 }}`
 
-            Download `UPInfoHub-v1.12.${{ github.run_number }}.apk` below and install directly on your Android device (updates cleanly in-place over previous signed builds).
+            Download `UPInfoHub-v1.12.${{ github.run_number }}.apk` below (verify integrity using the attached `.sha256` file or checksum above). Updates cleanly in-place over previous signed builds.
           make_latest: true
           draft: false
           prerelease: false

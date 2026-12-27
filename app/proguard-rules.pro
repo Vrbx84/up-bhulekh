@@ -7,7 +7,7 @@
 # Preserve annotations used by Compose and Android framework
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Preserve enum values()/valueOf() (used by AppThemePreset, SearchMode, PortalMode)
+# Preserve enum values()/valueOf() (used by AppThemePreset, SearchMode, PortalMode, etc.)
 -keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);
@@ -16,6 +16,11 @@
 # Preserve Parcelable creators if any framework/library type implements Parcelable
 -keepclassmembers class * implements android.os.Parcelable {
     public static final android.os.Parcelable$Creator *;
+}
+
+# Preserve WorkManager CoroutineWorker subclasses instantiated by reflection
+-keep class com.upbhulekh.app.data.KhatauniMonitorWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
 # Optional JVM/TLS backend warnings referenced by OkHttp 4.12
