@@ -123,6 +123,7 @@ private sealed class Screen {
     object Officers : Screen()
     object EdistrictStatus : Screen()
     object Varasat : Screen()
+    object Jansunwai : Screen()
     object CircleRate : Screen()
     object MandiRate : Screen()
     data class Registry(val district: District? = null) : Screen()
@@ -194,6 +195,10 @@ class MainActivity : ComponentActivity() {
                             onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
                         )
                         is Screen.Varasat -> VarasatScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
+                        )
+                        is Screen.Jansunwai -> JansunwaiScreen(
                             onBack = { screen = Screen.Home },
                             onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
                         )
@@ -418,11 +423,54 @@ private fun HomeScreen(
         HomeCategoryTab(
             id = "portals",
             title = "सरकारी पोर्टल",
-            subtitle = "अन्य सरकारी सेवाएं",
+            subtitle = "जनसुनवाई, PM-Kisan, राशन, बिजली, वोटर",
             sections = listOf(
-                "अन्य सरकारी सेवाएं" to listOf(
+                "शिकायत व प्रमाण-पत्र" to listOf(
+                    HomeItem("जनसुनवाई / IGRS (Native)", "शिकायत संख्या व मोबाइल से स्थिति") { Screen.Jansunwai },
                     HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें") { Screen.EdistrictStatus },
-                    HomeItem("राजस्व अधिकारी संपर्क", "जिला चुनकर संपर्क सूची देखें") { Screen.Officers }
+                    HomeItem("राजस्व अधिकारी संपर्क", "जिला चुनकर संपर्क सूची देखें") { Screen.Officers },
+                    HomeItem("eDistrict / eSathi UP", "आय, जाति, निवास सेवाएं (वेब)") {
+                        Screen.Web("eDistrict / eSathi UP", "https://edistrict.up.gov.in/")
+                    }
+                ),
+                "किसान, राशन व पंचायत" to listOf(
+                    HomeItem("PM-Kisan सम्मान निधि", "किसान किस्त व Beneficiary स्टेटस") {
+                        Screen.Web("PM-Kisan सम्मान निधि", "https://pmkisan.gov.in/")
+                    },
+                    HomeItem("UP राशन कार्ड (FCS)", "राशन कार्ड सूची व पात्रता देखें") {
+                        Screen.Web("UP राशन कार्ड (FCS)", "https://fcs.up.gov.in/")
+                    },
+                    HomeItem("eGramSwaraj / पंचायत", "ग्राम पंचायत कार्य व भुगतान रिपोर्ट") {
+                        Screen.Web("eGramSwaraj / पंचायत", "https://egramswaraj.gov.in/")
+                    },
+                    HomeItem("परिवार आईडी (Family ID)", "एक परिवार एक पहचान पंजीकरण") {
+                        Screen.Web("परिवार आईडी (Family ID)", "https://familyid.up.gov.in/")
+                    }
+                ),
+                "शिक्षा, पेंशन व रोजगार" to listOf(
+                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस") {
+                        Screen.Web("UP छात्रवृत्ति", "https://scholarship.up.gov.in/")
+                    },
+                    HomeItem("UP पेंशन पोर्टल (SSPY)", "वृद्धावस्था, विधवा व दिव्यांग पेंशन") {
+                        Screen.Web("UP पेंशन पोर्टल (SSPY)", "https://sspy-up.gov.in/")
+                    },
+                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण") {
+                        Screen.Web("UP रोजगार संगम", "https://sewayojan.up.nic.in/")
+                    }
+                ),
+                "अन्य उपयोगी पोर्टल" to listOf(
+                    HomeItem("UP बिजली बिल (UPPCL)", "बिजली बिल देखें और भुगतान करें") {
+                        Screen.Web("UP बिजली बिल (UPPCL)", "https://uppcl.org/")
+                    },
+                    HomeItem("वोटर पोर्टल (ECI)", "मतदाता सूची, EPIC व फॉर्म स्थिति") {
+                        Screen.Web("वोटर पोर्टल (ECI)", "https://voters.eci.gov.in/")
+                    },
+                    HomeItem("जनसुनवाई (वेब पोर्टल)", "ऑनलाइन शिकायत व निस्तारण") {
+                        Screen.Web("जनसुनवाई / IGRS", "https://jansunwai.up.nic.in/")
+                    },
+                    HomeItem("UP भूलेख (ऑफिशियल वेब)", "सीधा आधिकारिक पोर्टल खोलें") {
+                        Screen.Web("UP भूलेख (ऑफिशियल वेब)", "https://upbhulekh.gov.in/")
+                    }
                 )
             )
         ),

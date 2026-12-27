@@ -18,4 +18,15 @@
             <certificates src="@raw/isrg_root_yr" />
         </trust-anchors>
     </domain-config>
+    <!--
+        jansunwai.up.nic.in uses Sectigo Public Server Authentication CA DV R36
+        chained to Sectigo Root R46. Trust strictly for jansunwai.up.nic.in.
+    -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">jansunwai.up.nic.in</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/sectigo_r46" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

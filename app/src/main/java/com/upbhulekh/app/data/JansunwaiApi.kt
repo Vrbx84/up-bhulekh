@@ -1,0 +1,201 @@
+package com.upbhulekh.app.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+data class JansunwaiResult(
+    val pairs: List<Pair<String, String>>,
+    val fullText: String
+)
+
+/**
+ * Native Jansunwai / IGRS UP (jansunwai.up.nic.in) Complaint Tracker client.
+ * Exact Kotlin port of Windows jansunwai_api.dart (preserves exact portal params
+ * `capthca` and `complanitcode`). Strict TLS via network_security_config.xml
+ * (`@raw/sectigo_r46`).
+ */
+object JansunwaiApi {
+    const val BASE_URL = "https://jansunwai.up.nic.in"
+    const val TRACKER_URL = "$BASE_URL/ComplaintTracker"
+    private const val UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+
+    class Session {
+        private val cookies = mutableMapOf<String, String>()
+        private var randomKey: String = ""
+
+        private val client = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+
+        private fun saveCookies(headers: List<String>) {
+            for (h in headers) {
+                val part = h.substringBefore(';').trim()
+                val eq = part.indexOf('=')
+                if (eq > 0) {
+                    cookies[part.substring(0, eq).trim()] = part.substring(eq + 1).trim()
+                }
+            }
+        }
+
+        private fun cookieHeader(): String =
+            cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+
+        private suspend fun getBytes(
+            url: String,
+            referer: String = TRACKER_URL,
+            accept: String = "*/*"
+        ): ByteArray = withContext(Dispatchers.IO) {
+            var lastErr: Exception? = null
+            repeat(3) { attempt ->
+                try {
+                    val reqBuilder = Request.Builder()
+                        .url(url)
+                        .header("User-Agent", UA)
+                        .header("Accept", accept)
+                        .header("Referer", referer)
+                    if (cookies.isNotEmpty()) {
+                        reqBuilder.header("Cookie", cookieHeader())
+                    }
+                    client.newCall(reqBuilder.build()).execute().use { resp ->
+                        saveCookies(resp.headers("Set-Cookie"))
+                        if (!resp.isSuccessful) {
+                            throw IllegalStateException("HTTP ${resp.code}")
+                        }
+                        return@withContext resp.body?.bytes()
+                            ?: throw IllegalStateException("Empty response")
+                    }
+                } catch (e: Exception) {
+                    lastErr = e
+                    if (attempt < 2) Thread.sleep(450)
+                }
+            }
+            throw lastErr ?: IllegalStateException("Request failed")
+        }
+
+        private suspend fun getText(url: String, referer: String = TRACKER_URL): String =
+            String(getBytes(url, referer), Charsets.UTF_8)
+
+        suspend fun startAndLoadCaptcha(): ByteArray {
+            val html = getText(TRACKER_URL, BASE_URL)
+            val m1 = Regex("name\\s*=\\s*\"randomkey\"[^>]*value\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+                .find(html)
+            val m2 = Regex("id\\s*=\\s*\"randomkey\"[^>]*value\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+                .find(html)
+            randomKey = m1?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+                ?: m2?.groupValues?.get(1).orEmpty()
+            return refreshCaptcha()
+        }
+
+        suspend fun refreshCaptcha(): ByteArray {
+            val bytes = getBytes(
+                "$BASE_URL/getCaptcha?t=${System.currentTimeMillis()}",
+                accept = "image/jpeg,image/webp,image/*,*/*;q=0.8"
+            )
+            if (bytes.size < 4 || bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()) {
+                throw IllegalStateException("कैप्चा इमेज लोड नहीं हुई।")
+            }
+            return bytes
+        }
+
+        suspend fun trackComplaint(
+            complaintCode: String,
+            mobile: String,
+            captcha: String,
+            email: String = ""
+        ): JansunwaiResult {
+            val cleanCode = complaintCode.trim()
+            val cleanMob = mobile.trim()
+            val cleanCap = captcha.trim()
+            if (cleanCode.isEmpty() || !cleanCode.all { it.isDigit() }) {
+                throw IllegalStateException("सही शिकायत संख्या (केवल अंक) डालें।")
+            }
+            if (cleanMob.length != 10 || !cleanMob.all { it.isDigit() }) {
+                throw IllegalStateException("10 अंकों का मोबाइल नंबर डालें।")
+            }
+            if (cleanCap.length != 6) {
+                throw IllegalStateException("6 अंकों का कैप्चा कोड डालें।")
+            }
+            if (randomKey.isBlank()) {
+                throw IllegalStateException("सेशन समाप्त हो गया — नया कैप्चा लोड करें।")
+            }
+
+            val verifyUrl = "$BASE_URL/varifyCaptchawithRandomkey".toHttpUrl().newBuilder()
+                .addQueryParameter("capthca", cleanCap)
+                .addQueryParameter("randomkey", randomKey)
+                .build().toString()
+            val verifyRes = getText(verifyUrl).trim()
+            if (verifyRes != "OK") {
+                throw IllegalStateException(
+                    verifyRes.ifBlank { "कैप्चा गलत है। कृपया फिर से डालें।" }
+                )
+            }
+
+            val detailUrl = "$BASE_URL/fullCompDetailsOfUser".toHttpUrl().newBuilder()
+                .addQueryParameter("complanitcode", cleanCode)
+                .addQueryParameter("iemail", email.trim())
+                .addQueryParameter("mob", cleanMob)
+                .addQueryParameter("randomkey", randomKey)
+                .addQueryParameter("captcha", cleanCap)
+                .addQueryParameter("comtype", "0")
+                .build().toString()
+            val html = getText(detailUrl)
+            return parseComplaintHtml(html)
+        }
+    }
+
+    fun parseComplaintHtml(html: String): JansunwaiResult {
+        val scriptStyle = Regex("<(script|style)\\b[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
+        val tagRe = Regex("<[^>]+>")
+        val wsRe = Regex("\\s+")
+        fun decode(s: String): String = s
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace(wsRe, " ")
+            .trim()
+        fun clean(frag: String): String = decode(frag.replace(scriptStyle, " ").replace(tagRe, " "))
+
+        val pairs = mutableListOf<Pair<String, String>>()
+        val rowRe = Regex("<tr\\b[^>]*>([\\s\\S]*?)</tr>", RegexOption.IGNORE_CASE)
+        val cellRe = Regex("<t[dh]\\b[^>]*>([\\s\\S]*?)</t[dh]>", RegexOption.IGNORE_CASE)
+        for (rm in rowRe.findAll(html)) {
+            val cells = cellRe.findAll(rm.groupValues[1])
+                .map { clean(it.groupValues[1]) }
+                .filter { it.isNotEmpty() }
+                .toList()
+            if (cells.size == 2) {
+                val k = cells[0].trimEnd(':').trim()
+                if (k.length in 2..100 && cells[1].isNotEmpty()) {
+                    pairs.add(k to cells[1])
+                }
+            } else if (cells.size == 4) {
+                val k1 = cells[0].trimEnd(':').trim()
+                val k2 = cells[2].trimEnd(':').trim()
+                if (k1.isNotEmpty() && cells[1].isNotEmpty()) pairs.add(k1 to cells[1])
+                if (k2.isNotEmpty() && cells[3].isNotEmpty()) pairs.add(k2 to cells[3])
+            }
+        }
+
+        val lines = html
+            .replace(scriptStyle, " ")
+            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("</(tr|p|div|li|h[1-6]|table)>", RegexOption.IGNORE_CASE), "\n")
+            .replace(tagRe, "")
+            .split("\n")
+            .map { decode(it) }
+            .filter { it.length > 2 }
+            .joinToString("\n")
+
+        return JansunwaiResult(pairs = pairs, fullText = lines)
+    }
+}
