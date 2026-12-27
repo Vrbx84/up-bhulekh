@@ -312,6 +312,16 @@ fun AppBar(
 
 private data class HomeItem(val title: String, val subtitle: String, val action: () -> Screen)
 
+/** Scalable app category tab/folder — add any future portal as its own tab here. */
+private data class HomeCategoryTab(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val sections: List<Pair<String, List<HomeItem>>>
+) {
+    val itemCount: Int get() = sections.sumOf { it.second.size }
+}
+
 @Composable
 private fun HomeScreen(
     pendingSearch: Triple<String, District?, Pair<Tehsil?, Village?>>? = null,
@@ -360,66 +370,81 @@ private fun HomeScreen(
             BhulekhApi.prefetchFasli(it.village.code, it.district.code)
         }
     }
-    val sections: List<Pair<String, List<HomeItem>>> = listOf(
-        "भूलेख" to listOf(
-            HomeItem("खतौनी", "जमीन का खतौनी विवरण देखें") { Screen.Khatauni() },
-            HomeItem("खतौनी 2", "उद्धरण खतौनी विवरण देखें") { Screen.Khatauni() },
-            HomeItem(
-                "पिछली देखी गई खतौनी",
-                if (recent != null) "अंतिम: ${recent.village.hindi} (${recent.tehsil.hindi})"
-                else "अभी कोई ग्राम नहीं देखा"
-            ) { Screen.Khatauni(recent) },
-            HomeItem(
-                if (alertCount > 0) "खतौनी मॉनिटर ($alertCount)" else "खतौनी मॉनिटर",
-                "पिन ग्राम/खातेदार व बदलाव जांच"
-            ) { Screen.Monitor }
+    var selectedTabId by remember { mutableStateOf("land") }
+    val categoryTabs: List<HomeCategoryTab> = listOf(
+        HomeCategoryTab(
+            id = "land",
+            title = "भूमि रिकॉर्ड",
+            subtitle = "खतौनी, खसरा, नक्शा, वाद, वरासत, रजिस्ट्री",
+            sections = listOf(
+                "खतौनी व मॉनिटर" to listOf(
+                    HomeItem("खतौनी", "जमीन का खतौनी विवरण देखें") { Screen.Khatauni() },
+                    HomeItem("खसरा देखें", "गाटा संख्या से खाता व खातेदार") { Screen.Khatauni(khasraMode = true) },
+                    HomeItem(
+                        "पिछली देखी गई खतौनी",
+                        if (recent != null) "अंतिम: ${recent.village.hindi} (${recent.tehsil.hindi})"
+                        else "अभी कोई ग्राम नहीं देखा"
+                    ) { Screen.Khatauni(recent) },
+                    HomeItem(
+                        if (alertCount > 0) "खतौनी मॉनिटर ($alertCount)" else "खतौनी मॉनिटर",
+                        "पिन ग्राम/खातेदार व बदलाव जांच"
+                    ) { Screen.Monitor }
+                ),
+                "नक्शा, वाद व वरासत" to listOf(
+                    HomeItem("भू-नक्शा", "ग्राम/गाटा चुनकर नक्शा देखें") { Screen.Naksha() },
+                    HomeItem("वाद स्थिति", "कंप्यूटरीकृत वाद संख्या से") { Screen.Vaad(0) },
+                    HomeItem("गाटा द्वारा वाद", "जिला/तहसील/ग्राम/गाटा से") { Screen.Vaad(1) },
+                    HomeItem("वादी/प्रतिवादी वाद", "नाम से वाद खोजें") { Screen.Vaad(2) },
+                    HomeItem("वरासत स्थिति", "आवेदन संख्या से स्थिति देखें") { Screen.Varasat }
+                ),
+                "रजिस्ट्री व रिकॉर्ड" to listOf(
+                    HomeItem("जमीन की रजिस्ट्री", "जिला/SRO/ग्राम चुनकर सूची देखें") { Screen.Registry() },
+                    HomeItem("सर्कल रेट", "जिला/SRO चुनकर दर सूची देखें") { Screen.CircleRate },
+                    HomeItem("सेव PDF", "डाउनलोड की गई खतौनी PDF") { Screen.SavedPdfs },
+                    HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा") { Screen.Tools }
+                )
+            )
         ),
-        "भू-नक्शा" to listOf(
-            HomeItem("नक्शा देखें", "गाटा नक्शा व जानकारी") { Screen.Naksha() },
-            HomeItem("भू-नक्शा", "ग्राम/गाटा चुनकर नक्शा देखें") { Screen.Naksha() }
+        HomeCategoryTab(
+            id = "mandi",
+            title = "मंडी भाव",
+            subtitle = "ताज़ा दैनिक मंडी रेट",
+            sections = listOf(
+                "मंडी सेवाएं" to listOf(
+                    HomeItem("मंडी भाव (दैनिक)", "ताज़ा कृषि मंडी रेट देखें") { Screen.MandiRate }
+                )
+            )
         ),
-        "वाद देखें" to listOf(
-            HomeItem("वाद स्थिति देखें", "कंप्यूटरीकृत वाद संख्या से") { Screen.Vaad(0) },
-            HomeItem("गाटा द्वारा वाद खोजें", "जिला/तहसील/ग्राम/गाटा से") { Screen.Vaad(1) },
-            HomeItem("वादी/प्रतिवादी द्वारा वाद खोजें", "नाम से वाद खोजें") { Screen.Vaad(2) }
+        HomeCategoryTab(
+            id = "portals",
+            title = "सरकारी पोर्टल",
+            subtitle = "अन्य सरकारी सेवाएं",
+            sections = listOf(
+                "अन्य सरकारी सेवाएं" to listOf(
+                    HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें") { Screen.EdistrictStatus },
+                    HomeItem("राजस्व अधिकारी संपर्क", "जिला चुनकर संपर्क सूची देखें") { Screen.Officers }
+                )
+            )
         ),
-        "अन्य सेवाएं" to listOf(
-            HomeItem("खसरा देखें", "गाटा संख्या से खाता व खातेदार देखें") {
-                Screen.Khatauni(khasraMode = true)
-            },
-            HomeItem("खारिज दाखिल/वाद देखें", "गाटा द्वारा वाद खोजें") { Screen.Vaad(1) },
-            HomeItem("वरासत स्थिति", "आवेदन संख्या से स्थिति देखें") {
-                Screen.Varasat
-            },
-            HomeItem("जमीन की रजिस्ट्री देखें", "जिला/SRO/ग्राम चुनकर रजिस्ट्री सूची देखें") {
-                Screen.Registry()
-            },
-            HomeItem("आय/जाति/निवास (Status)", "आवेदन संख्या डालकर स्थिति देखें") {
-                Screen.EdistrictStatus
-            },
-            HomeItem("सेव PDF", "डाउनलोड की गई खतौनी PDF") { Screen.SavedPdfs },
-            HomeItem("राजस्व अधिकारी संपर्क सूची", "जिला चुनकर संपर्क देखें") {
-                Screen.Officers
-            },
-            HomeItem("मूल्यांकन सूची (सर्कल रेट)", "जिला/SRO चुनकर दर सूची देखें") {
-                Screen.CircleRate
-            },
-            HomeItem("मंडी भाव (दैनिक)", "सभी राज्यों के ताज़ा मंडी रेट देखें") {
-                Screen.MandiRate
-            }
-        ),
-        "टूल्स" to listOf(
-            HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा") { Screen.Tools },
-            HomeItem("यूनिट कनवर्टर", "जमीन नाप बदलें") { Screen.Tools },
-            HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम बदलें") { Screen.Settings }
+        HomeCategoryTab(
+            id = "tools",
+            title = "टूल्स व सेटिंग",
+            subtitle = "यूनिट कनवर्टर व थीम",
+            sections = listOf(
+                "टूल्स व सेटिंग" to listOf(
+                    HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा") { Screen.Tools },
+                    HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम व अपडेट") { Screen.Settings }
+                )
+            )
         )
     )
+    val activeTab = categoryTabs.firstOrNull { it.id == selectedTabId } ?: categoryTabs.first()
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             AppBar(
-                title = "उत्तर प्रदेश भूलेख (Unofficial)",
+                title = "UP Info Hub",
                 onSearch = {
                     popupQuery = searchText.trim()
                     popupDistrict = null; popupTehsil = null; popupVillage = null
@@ -511,7 +536,50 @@ private fun HomeScreen(
                     }
                 }
             }
-            for ((section, items) in sections) {
+            // Category Folder Tabs (future portals get their own tab cleanly)
+            items(categoryTabs.chunked(2)) { pair ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (tab in pair) {
+                        val selected = tab.id == activeTab.id
+                        GlassCard(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(
+                                    if (selected) Modifier.border(
+                                        1.6.dp,
+                                        MaterialTheme.colorScheme.primary,
+                                        RoundedCornerShape(18.dp)
+                                    ) else Modifier
+                                ),
+                            shape = RoundedCornerShape(18.dp),
+                            onClick = { selectedTabId = tab.id }
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Text(
+                                    "${tab.title} (${tab.itemCount})",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    tab.subtitle,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            for ((section, items) in activeTab.sections) {
                 item {
                     Text(
                         section, fontSize = 17.sp, fontWeight = FontWeight.Bold,

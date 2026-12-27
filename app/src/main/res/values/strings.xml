@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Bhulekh Unofficial</string>
+    <string name="app_name">UP Info Hub</string>
 
     <!-- Home -->
-    <string name="home_title">उत्तर प्रदेश भूलेख सूचना</string>
-    <string name="home_subtitle">खतौनी, खसरा, नक्शा, वाद, ई-डिस्ट्रिक्ट और अधिक</string>
+    <string name="home_title">UP Info Hub (Unofficial Guide)</string>
+    <string name="home_subtitle">भूमि रिकॉर्ड, मंडी भाव, और सरकारी पोर्टल</string>
 
     <!-- Features -->
     <string name="feature_khatauni">खतौनी (रियल टाइम)</string>

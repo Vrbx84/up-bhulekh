@@ -178,7 +178,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "उत्तर प्रदेश भूलेख (Unofficial App) • वर्ज़न ${AppStore.currentVersionName(context)}",
+                        "UP Info Hub (Unofficial Guide) • वर्ज़न ${AppStore.currentVersionName(context)}",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
