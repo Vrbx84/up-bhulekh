@@ -137,14 +137,7 @@ object AppStore {
         }
     }
 
-    fun toggleFavoriteVillage(context: Context, item: FavoriteVillage): Boolean {
-        val list = loadFavoriteVillages(context).toMutableList()
-        val idx = list.indexOfFirst { it.id == item.id }
-        val added = if (idx >= 0) {
-            list.removeAt(idx); false
-        } else {
-            list.add(0, item); true
-        }
+    fun saveFavoriteVillages(context: Context, list: List<FavoriteVillage>) {
         val arr = JSONArray()
         list.forEach {
             arr.put(
@@ -156,6 +149,17 @@ object AppStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_FAV_VILLAGES, arr.toString()).apply()
+    }
+
+    fun toggleFavoriteVillage(context: Context, item: FavoriteVillage): Boolean {
+        val list = loadFavoriteVillages(context).toMutableList()
+        val idx = list.indexOfFirst { it.id == item.id }
+        val added = if (idx >= 0) {
+            list.removeAt(idx); false
+        } else {
+            list.add(0, item); true
+        }
+        saveFavoriteVillages(context, list)
         return added
     }
 
@@ -179,14 +183,7 @@ object AppStore {
         }
     }
 
-    fun toggleFavoriteOwner(context: Context, item: FavoriteOwner): Boolean {
-        val list = loadFavoriteOwners(context).toMutableList()
-        val idx = list.indexOfFirst { it.id == item.id }
-        val added = if (idx >= 0) {
-            list.removeAt(idx); false
-        } else {
-            list.add(0, item); true
-        }
+    fun saveFavoriteOwners(context: Context, list: List<FavoriteOwner>) {
         val arr = JSONArray()
         list.forEach {
             arr.put(
@@ -200,6 +197,17 @@ object AppStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_FAV_OWNERS, arr.toString()).apply()
+    }
+
+    fun toggleFavoriteOwner(context: Context, item: FavoriteOwner): Boolean {
+        val list = loadFavoriteOwners(context).toMutableList()
+        val idx = list.indexOfFirst { it.id == item.id }
+        val added = if (idx >= 0) {
+            list.removeAt(idx); false
+        } else {
+            list.add(0, item); true
+        }
+        saveFavoriteOwners(context, list)
         return added
     }
 
