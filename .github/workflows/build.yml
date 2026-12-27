@@ -59,13 +59,13 @@ jobs:
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare Release APK
-        run: cp app/build/outputs/apk/release/app-release.apk UPBhulekh-v1.12.${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk UPInfoHub-v1.12.${{ github.run_number }}.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: up-bhulekh-release-apk
-          path: UPBhulekh-v1.12.${{ github.run_number }}.apk
+          name: up-info-hub-release-apk
+          path: UPInfoHub-v1.12.${{ github.run_number }}.apk
           retention-days: 30
 
   release:
@@ -78,21 +78,21 @@ jobs:
       - name: Download Release APK Artifact
         uses: actions/download-artifact@v4
         with:
-          name: up-bhulekh-release-apk
+          name: up-info-hub-release-apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: UPBhulekh-v1.12.${{ github.run_number }}.apk
+          files: UPInfoHub-v1.12.${{ github.run_number }}.apk
           tag_name: v${{ github.run_number }}
-          name: UP Bhulekh App - v1.12.${{ github.run_number }}
+          name: UP Info Hub - v1.12.${{ github.run_number }}
           body: |
-            ## UP Bhulekh App - Signed Release Build
+            ## UP Info Hub (Android) - Signed Release Build
 
             **Version:** `1.12.${{ github.run_number }}`
             **Commit:** ${{ github.sha }}
 
-            Download `UPBhulekh-v1.12.${{ github.run_number }}.apk` below and install directly on your Android device.
+            Download `UPInfoHub-v1.12.${{ github.run_number }}.apk` below and install directly on your Android device (updates cleanly in-place over previous signed builds).
           make_latest: true
           draft: false
           prerelease: false

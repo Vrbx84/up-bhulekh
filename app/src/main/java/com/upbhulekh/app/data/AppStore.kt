@@ -352,9 +352,9 @@ object AppStore {
     suspend fun checkForAppUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
             val req = Request.Builder()
-                .url("https://api.github.com/repos/Vrbx84/up-bhulekh/releases/latest")
+                .url("https://api.github.com/repos/Vrbx84/up-info-hub/releases/latest")
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "UPBhulekhAndroid")
+                .header("User-Agent", "UPInfoHubAndroid")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext null
@@ -378,7 +378,7 @@ object AppStore {
                     buildNumber = num,
                     tagName = tag,
                     releaseUrl = obj.optString("html_url")
-                        .ifBlank { "https://github.com/Vrbx84/up-bhulekh/releases/latest" },
+                        .ifBlank { "https://github.com/Vrbx84/up-info-hub/releases/latest" },
                     apkDownloadUrl = apkUrl
                 )
             }

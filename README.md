@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/icon.png" width="96" alt="UP Info Hub icon" />
+  <img src="assets/brand_logo.png" width="220" alt="UP Info Hub Logo" />
 </p>
 
-# UP Info Hub (UP Bhulekh — Unofficial Android App)
+# UP Info Hub (Unofficial Android App)
 
-[![Build & Release Android APK](https://github.com/Vrbx84/up-bhulekh/actions/workflows/build.yml/badge.svg)](https://github.com/Vrbx84/up-bhulekh/actions/workflows/build.yml)
-[![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-bhulekh?label=Release)](https://github.com/Vrbx84/up-bhulekh/releases/latest)
+[![Build & Release Android APK](https://github.com/Vrbx84/up-info-hub/actions/workflows/build.yml/badge.svg)](https://github.com/Vrbx84/up-info-hub/actions/workflows/build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-info-hub?label=Release)](https://github.com/Vrbx84/up-info-hub/releases/latest)
 [![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2034)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -13,7 +13,7 @@ Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, V
 
 An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **4 Category Folder Tabs** with **`Native` / `Hybrid` / `Web` / `Offline`** badges, preserved scroll/tab state, and **Global Bilingual Pop-up Search** (Hindi ↔ English).
 
-> **Windows Desktop Companion:** [Vrbx84/up-bhulekh-windows](https://github.com/Vrbx84/up-bhulekh-windows)
+> **Windows Desktop Companion:** [Vrbx84/up-info-hub-windows](https://github.com/Vrbx84/up-info-hub-windows)
 
 ---
 
@@ -83,7 +83,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 ## Installation (APK)
 
-1. Download the latest signed release `UPBhulekh-v*.apk` from [Releases](https://github.com/Vrbx84/up-bhulekh/releases/latest).
+1. Download the latest signed release `UPInfoHub-v*.apk` from [Releases](https://github.com/Vrbx84/up-info-hub/releases/latest).
 2. Install on any Android 7.0+ device (updates in-place over previous signed builds).
 
 ---
@@ -91,8 +91,8 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 ## Building from Source
 
 ```bash
-git clone https://github.com/Vrbx84/up-bhulekh.git
-cd up-bhulekh
+git clone https://github.com/Vrbx84/up-info-hub.git
+cd up-info-hub
 
 # Debug build
 ./gradlew assembleDebug
