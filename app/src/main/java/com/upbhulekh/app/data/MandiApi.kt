@@ -3,12 +3,10 @@ package com.upbhulekh.app.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
 data class MandiState(val hindi: String, val english: String)
 
@@ -49,11 +47,11 @@ object MandiApi {
     private const val PUBLIC_SAMPLE_KEY =
         "579b464db66ec23bdd000001cdd3946e44ce4aad7209ff7b23ac571b"
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val client = SharedHttp.client(
+        connectTimeoutSec = 15,
+        readTimeoutSec = 25,
+        retryOnConnectionFailure = true
+    )
 
     val states: List<MandiState> = listOf(
         MandiState("उत्तर प्रदेश", "Uttar Pradesh"),
@@ -247,7 +245,7 @@ object MandiApi {
         }
     }
 
-    private fun parsePrice(value: Any?): Int = when (value) {
+    internal fun parsePrice(value: Any?): Int = when (value) {
         is Number -> value.toInt()
         is String -> value.trim().toDoubleOrNull()?.toInt() ?: 0
         else -> 0

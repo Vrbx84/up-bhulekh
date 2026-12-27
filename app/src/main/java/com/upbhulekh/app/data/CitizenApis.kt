@@ -2,18 +2,16 @@ package com.upbhulekh.app.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
-private val sharedCitizenClient = OkHttpClient.Builder()
-    .connectTimeout(12, TimeUnit.SECONDS)
-    .readTimeout(20, TimeUnit.SECONDS)
-    .retryOnConnectionFailure(true)
-    .build()
+private val sharedCitizenClient = SharedHttp.client(
+    connectTimeoutSec = 12,
+    readTimeoutSec = 20,
+    retryOnConnectionFailure = true
+)
 
 // ---- 1. Kisan Weather (Open-Meteo, zero key, zero captcha) ----
 

@@ -44,13 +44,15 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 ### 3. सरकारी पोर्टल (17)
 - **जनसुनवाई / IGRS** (`Native`) — Complaint tracker (`jansunwai.up.nic.in`, `Sectigo Root R46` strict TLS).
 - **UP पुलिस जनहित सेवाएं** (`Hybrid`) — 1-tap dial helplines (`112`, `1090`, `1930`, `1076`, `181`, `1098`, `108`) + in-app WebView links (`uppolice.gov.in`, `e-FIR`, `View FIR`, `Character`, `Tenant/PG`, `Employee`).
-- **eCourts ज़िला न्यायालय** (`Web`) — In-app District Court case status (`services.ecourts.gov.in/ecourtindia_v6/`).
-- **In-App WebView Portals** (`Web`): आय/जाति/निवास (eDistrict), राजस्व अधिकारी संपर्क, eDistrict/eSathi UP, PM-Kisan, UP राशन कार्ड (FCS), eGramSwaraj, परिवार आईडी, UP छात्रवृत्ति, UP पेंशन (SSPY), UP रोजगार संगम, UP बिजली बिल (UPPCL), वोटर पोर्टल (ECI), जनसुनवाई (वेब), UP भूलेख (ऑफिशियल वेब).
+- **eCourts ज़िला न्यायालय** (`Hybrid`) — 16-char CNR search (`services.ecourts.gov.in/ecourtindia_v6/`, rotating `app_token`, `SERVICES_SESSID` cookie jar, Securimage captcha, `@raw/isrg_root_yr` TLS anchor) + 1-tap `WebScreen` fallback.
+- **राजस्व अधिकारी संपर्क** (`Native`) — Live S3WaaS WordPress directory parser (`*.nic.in`) with offline cache, search filter, 1-tap Call/Email, and `WebScreen` fallback.
+- **आय/जाति/निवास (Status)** (`Web`) — SRN vs Certificate Number guide, 8 standard Hindi application stages, Janhit Guarantee Act 2011 SLA (20/30 days), helpline `0522-2304706`, and `WebScreen` status launcher.
+- **In-App WebView Portals** (`Web`): eDistrict/eSathi UP, PM-Kisan, UP राशन कार्ड (FCS), eGramSwaraj, परिवार आईडी, UP छात्रवृत्ति, UP पेंशन (SSPY), UP रोजगार संगम, UP बिजली बिल (UPPCL), वोटर पोर्टल (ECI), जनसुनवाई (वेब), UP भूलेख (ऑफिशियल वेब).
 
 ### 4. शिक्षा व नौकरी (17 — 100% Official Govt Portals)
 - **UP भर्ती व परीक्षा बोर्ड (6):** `UPPRPB`, `UPSSSC`, `UPPSC`, `JEECUP`, `UPMSP`, `Sewayojan`.
 - **केंद्रीय भर्ती व परीक्षा (6):** `SSC`, `UPSC`, `RRB Apply`, `NTA`, `IBPS`, `NCS (National Career Service)`.
-- **स्कूल, छात्रवृत्ति व पढ़ाई (5):** `CBSE`, `UP Scholarship`, `NSP (National Scholarship)`, `NCERT`, `DIKSHA`.
+- **स्कूल, छात्रवृत्ति व पढ़ाई (5):** `CBSE`, `UP Scholarship`, `NSP (National Scholarship)`, `NCERT किताबें` (`Native` direct chapter PDFs from `ncert.nic.in`), `DIKSHA`.
 
 ### 5. रिज़ल्ट व यूनिवर्सिटी (42 — 100% Official Portals)
 - **प्रमुख रिज़ल्ट व मार्कशीट (5):** `upresults.nic.in`, `results.digilocker.gov.in`, `boardresults.education.gov.in`, `results.cbse.nic.in`, `employmentnews.gov.in`.
@@ -64,11 +66,19 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **क्षेत्रफल कैलकुलेटर** (`Offline`) — Hectare ↔ Sq. meter / Acre / Bigha / Sq. ft.
 - **सेटिंग / थीम** (`Offline`) — 8 Liquid Glass themes + in-app GitHub Release update checker.
 
-### UX Highlights
+### UX, Reliability & Platform Highlights
+- **Chrome Custom Tabs (`androidx.browser:browser`)** — Login/OTP/JS-SPA portals (`DigiLocker`, `ECI Voters`, `UP/NSP Scholarship`, `Sewayojan`, `NCS`, `Family ID`, `RRB Apply`, `IBPS`, `Employment News`, `CCTNS UP`) open in a theme-styled Custom Tab (with `WebScreen` error card fallback).
+- **Built-in In-App PDF Viewer (`PdfRenderer`)** — Zero-dependency PDF viewer for Saved PDFs, Circle Rate lists, and NCERT chapters with lazy vertical scroll, pinch-to-zoom & pan, page indicator (`पृष्ठ X / N`), Share, and external-app fallback.
+- **Background Khatauni Monitor Alerts (Optional, Default OFF)** — `WorkManager` periodic checker (Daily / Weekly, Wi-Fi-only toggle) requesting `POST_NOTIFICATIONS` strictly when enabled; grouped Hindi notifications tap directly into `MonitorScreen`.
+- **Hindi / English Voice Search** — Built-in `RecognizerIntent` (`hi-IN`, zero `RECORD_AUDIO` permission) mic button inside `GlobalSearchPopup`.
+- **Local Backup & Restore (`.json`)** — SAF Export/Import (`schemaVersion = 1`) for pinned villages/owners, monitored snapshots, recent record, and theme (JWT/API keys excluded).
+- **1-Tap WhatsApp / Share Summary** — Formatted Hindi summaries on Khatauni/ROR, Mandi Rate, and Kisan Weather cards.
+- **Accessibility & Large Fonts** — Meaningful TalkBack `contentDescription` labels on icon/symbol controls and flexible `heightIn(min = ...)` banners for `1.3×–1.5×` font scaling.
+- **Android 15 Ready (`compileSdk 35` / `targetSdk 35`)** — `enableEdgeToEdge()`, `android:enableOnBackInvokedCallback="true"` (Predictive Back), `launchMode="singleTop"`, zero deprecated `onBackPressed()`. *(Android 16 / SDK 36 awaits AGP `8.9+` + Kotlin `2.x` migration.)*
 - **Global Bilingual Pop-up Search** — Plain **`नाम खोजें`** bar, blank District/Tehsil/Village defaults, Roman↔Devanagari fuzzy matching (`HindiMatcher`), inline full ROR, land summary, pre-filled `नक्शा`/`वाद`/`रजिस्ट्री`, CSV, and PDF.
 - **Scroll & Tab Persistence** — Returning from any screen keeps your exact active tab and scroll position.
-- **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, or **`Offline`**.
-- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing!
+- **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, **`Chrome Tab`**, or **`Offline`**.
+- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / External Browser (`↗`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing! Includes progress bar, safe URL validation, popup cleanup, `MIXED_CONTENT_NEVER_ALLOW`, and Hindi SSL/error fallback card with **`Chrome Tab में खोलें`** & **`Chrome में खोलें ↗`**.
 
 ---
 
@@ -76,26 +86,30 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 | Requirement | Details |
 |---|---|
-| **Android Version** | **Android 7.0+ (`minSdk 24`, `targetSdk 34`)** |
+| **Android Version** | **Android 7.0+ (`minSdk 24`, `targetSdk 35`)** |
 | **Internet** | Required for live APIs (saved PDFs, cached records & calculator work offline) |
-| **Permissions** | `INTERNET`, `ACCESS_NETWORK_STATE` only |
+| **Permissions** | `INTERNET`, `ACCESS_NETWORK_STATE`, and optional `POST_NOTIFICATIONS` (requested at runtime only when background alerts are enabled) |
 
 ---
 
 ## Security & Privacy
 
-- Minimal permissions: only `INTERNET` and `ACCESS_NETWORK_STATE` (no `REQUEST_INSTALL_PACKAGES`, no storage permission needed).
+- Minimal permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, and optional runtime `POST_NOTIFICATIONS` (no `REQUEST_INSTALL_PACKAGES`, no `RECORD_AUDIO`, no storage permission needed).
 - `usesCleartextTraffic="false"` — HTTPS enforced across all connections.
-- Strict domain-scoped TLS anchors (`isrg_root_yr.pem` for `rccms.up.gov.in`, `sectigo_r46.pem` for `jansunwai.up.nic.in`).
+- Strict domain-scoped TLS anchors (16 entries total in `app/src/main/res/xml/network_security_config.xml`, full TLS verification preserved):
+  - **`@raw/isrg_root_yr` (9 domains):** `rccms.up.gov.in`, `upbhulekh.gov.in`, `services.ecourts.gov.in`, `jeecup.admissions.nic.in`, `www.upsc.gov.in`, `upsc.gov.in`, `www.amucontrollerexams.com`, `www.cbse.gov.in`, `www.gbshse.in`
+  - **`@raw/sectigo_r46` (7 domains):** `jansunwai.up.nic.in`, `nta.ac.in`, `sewayojan.up.nic.in`, `uppbpb.gov.in`, `uppsc.up.nic.in`, `ncs.gov.in`, `www.ncs.gov.in`
+- `WebScreen` enforces `MIXED_CONTENT_NEVER_ALLOW`, cancels SSL errors (`handler.cancel()` — never bypasses TLS), and checks `http`/`https` schemes before opening links. Third-party cookies remain enabled solely because several government SSO/DigiLocker/captcha portals require cross-subdomain session cookies.
 - `android:allowBackup="false"` and `FileProvider` `exported="false"`.
 - Release APKs are signed via GitHub Actions Secrets (`RELEASE_KEYSTORE_B64`).
 
 ---
 
-## Installation (APK)
+## Installation & SHA-256 Verification (APK)
 
-1. Download the latest signed release `UPInfoHub-v*.apk` from [Releases](https://github.com/Vrbx84/up-info-hub/releases/latest).
-2. Install on any Android 7.0+ device (updates in-place over previous signed builds).
+1. Download the latest signed release `UPInfoHub-v*.apk` and `UPInfoHub-v*.apk.sha256` from [Releases](https://github.com/Vrbx84/up-info-hub/releases/latest).
+2. Verify integrity: `sha256sum -c UPInfoHub-v*.apk.sha256` (also printed inside the Release notes).
+3. Install on any Android 7.0+ device (updates in-place over previous signed builds).
 
 ---
 
@@ -123,17 +137,30 @@ cd up-info-hub
 app/src/main/java/com/upbhulekh/app/
 ├── data/
 │   ├── AppStore.kt            # Favorites, Khatauni Monitor diffs & update checker
+│   ├── AreaConverter.kt       # Pure hectare <-> sq.m / acre / bigha / sq.ft converter
 │   ├── BhulekhApi.kt          # Real-time Khatauni API + offline disk cache
 │   ├── CitizenApis.kt         # Open-Meteo Weather, India Post PIN & Bank IFSC APIs
+│   ├── EcourtsApi.kt          # Hybrid eCourts CNR status (rotating app_token + captcha)
+│   ├── EdistrictStatusHelper.kt # 8-stage Hindi status labels, SLA & helpline metadata
 │   ├── HindiMatcher.kt        # Roman <-> Devanagari fuzzy matcher
 │   ├── IgrsApi.kt             # Registry index & Circle Rate API
 │   ├── JansunwaiApi.kt        # Native Jansunwai / IGRS tracker
 │   ├── MandiApi.kt            # Agmarknet daily mandi prices (data.gov.in)
 │   ├── NakshaApi.kt           # Bhu-Naksha cadastral map API
+│   ├── NcertApi.kt            # Live NCERT textbook.php catalog & direct PDF URLs
+│   ├── OfficerDirectoryApi.kt # Native S3WaaS UP district contact directory + cache
+│   ├── SharedHttp.kt          # Shared OkHttpClient connection/thread pool
 │   ├── VaadApi.kt             # Revenue court (RCCMS/Vaad) API
 │   └── VarasatApi.kt          # Captcha-free Varasat JSON API
 └── ui/
-    ├── MainActivity.kt        # Navigation, 4 Category Tabs, badges & hoisted scroll/tab state
+    ├── MainActivity.kt        # Activity host, theme, saveable back stack router
+    ├── Screen.kt              # Screen sealed class, Preset & JSON ScreenStackSaver
+    ├── CommonUi.kt            # AppBar, PickerDialog, SelectField, LoadingOverlay, RecordCard
+    ├── SafeIntent.kt          # isSafeHttpUrl, safeStartActivity, safeOpenUrl, safeDial, safeEmail
+    ├── HomeScreen.kt          # 6 Category Tabs, mode badges & pinned chips
+    ├── KhatauniScreen.kt      # Real-time Khatauni/Khasra search, PDF & ROR dialog
+    ├── WebScreen.kt           # Hardened in-app WebView (←/→/↻/↗/PDF/✕, popup cleanup)
+    ├── ToolsScreen.kt         # Offline land area converter UI
     ├── GlobalSearchPopup.kt   # Bilingual popup search + inline ROR/PDF/CSV/jumps
     ├── MonitorScreen.kt       # Pinned villages/owners & Khatauni change alerts
     ├── KhatauniPdf.kt         # Simple Hindi combined owner PDF generator
@@ -143,6 +170,8 @@ app/src/main/java/com/upbhulekh/app/
     ├── PostalPinScreen.kt     # India Post PIN / post office lookup screen
     ├── IfscScreen.kt          # Bank IFSC lookup screen
     ├── UpPoliceScreen.kt      # UP Police helplines & CCTNS portal hub
+    ├── EcourtsScreen.kt       # Hybrid eCourts CNR search UI + WebScreen fallback
+    ├── NcertScreen.kt         # Native NCERT Class/Subject/Book PDF browser
     ├── Jansunwai.kt           # Native Jansunwai tracker UI
     ├── Varasat.kt             # Native Varasat status UI
     ├── Registry.kt            # Registry lookup UI

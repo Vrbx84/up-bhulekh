@@ -1,7 +1,8 @@
 package com.upbhulekh.app.ui
 
-import android.content.Intent
-import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,10 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.AppStore
+import com.upbhulekh.app.data.BackupManager
 import com.upbhulekh.app.data.UpdateInfo
 import com.upbhulekh.app.ui.theme.AppThemePreset
 import com.upbhulekh.app.ui.theme.GlassCard
 import com.upbhulekh.app.ui.theme.LocalGlassPalette
+import com.upbhulekh.app.ui.theme.loadSavedTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,6 +61,41 @@ fun SettingsScreen(
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val json = BackupManager.exportFromDevice(context)
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            }
+            backupStatus = "बैकअप JSON सफलतापूर्वक सेव हो गया।"
+        } catch (_: Exception) {
+            backupStatus = "बैकअप सेव नहीं हो सका।"
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val raw = context.contentResolver.openInputStream(uri)?.use { inp ->
+                inp.readBytes().toString(Charsets.UTF_8)
+            }.orEmpty()
+            val summary = BackupManager.importToDevice(context, raw)
+            if (summary.themeRestored) {
+                onSelectTheme(loadSavedTheme(context))
+            }
+            backupStatus = "${summary.favVillagesCount} पिन ग्राम, ${summary.monitoredCount} मॉनिटर खाते रीस्टोर हुए।"
+            Toast.makeText(context, backupStatus, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            backupStatus = "रीस्टोर विफल: ${e.message ?: "अमान्य बैकअप फ़ाइल।"}"
+        }
+    }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { AppBar("सेटिंग / थीम", onBack) }
@@ -169,6 +207,42 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "लोकल डेटा बैकअप व रीस्टोर (.json)",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "पिन ग्राम/खातेदार, मॉनिटर खाते, पिछला रिकॉर्ड व थीम सुरक्षित सेव या रीस्टोर करें (JWT/API Key इसमें शामिल नहीं होते)।",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { exportLauncher.launch("up-info-hub-backup.json") }) {
+                            Text("डेटा बैकअप", fontSize = 12.5.sp)
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }
+                        ) {
+                            Text("बैकअप रीस्टोर", fontSize = 12.5.sp)
+                        }
+                    }
+                    backupStatus?.let {
+                        Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
@@ -211,7 +285,7 @@ fun SettingsScreen(
                     if (latest != null && latest.buildNumber > AppStore.currentVersionCode(context)) {
                         TextButton(onClick = {
                             val url = latest.apkDownloadUrl ?: latest.releaseUrl
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            safeOpenUrl(context, url)
                         }) { Text("APK डाउनलोड करें (${latest.tagName})") }
                     }
                 }

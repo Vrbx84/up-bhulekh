@@ -1,11 +1,10 @@
 package com.upbhulekh.app.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 data class JansunwaiResult(
     val pairs: List<Pair<String, String>>,
@@ -28,11 +27,11 @@ object JansunwaiApi {
         private val cookies = mutableMapOf<String, String>()
         private var randomKey: String = ""
 
-        private val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .build()
+        private val client = SharedHttp.client(
+            connectTimeoutSec = 15,
+            readTimeoutSec = 30,
+            retryOnConnectionFailure = true
+        )
 
         private fun saveCookies(headers: List<String>) {
             for (h in headers) {
@@ -73,7 +72,7 @@ object JansunwaiApi {
                     }
                 } catch (e: Exception) {
                     lastErr = e
-                    if (attempt < 2) Thread.sleep(450)
+                    if (attempt < 2) delay(450)
                 }
             }
             throw lastErr ?: IllegalStateException("Request failed")

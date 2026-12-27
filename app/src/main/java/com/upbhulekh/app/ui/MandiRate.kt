@@ -45,6 +45,7 @@ import com.upbhulekh.app.data.MandiApi
 import com.upbhulekh.app.data.MandiRecord
 import com.upbhulekh.app.data.MandiResult
 import com.upbhulekh.app.data.MandiState
+import com.upbhulekh.app.data.ShareSummary
 import com.upbhulekh.app.ui.theme.GlassCard
 import com.upbhulekh.app.ui.theme.GlassDialog
 import com.upbhulekh.app.ui.theme.LocalGlassPalette
@@ -355,6 +356,7 @@ fun MandiRateScreen(onBack: () -> Unit) {
 
 @Composable
 private fun MandiRateCard(record: MandiRecord) {
+    val context = LocalContext.current
     val g = LocalGlassPalette.current
     GlassCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
         Column(
@@ -384,12 +386,23 @@ private fun MandiRateCard(record: MandiRecord) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (record.arrivalDate.isNotBlank()) {
-                    Text(
-                        text = record.arrivalDate,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Column(horizontalAlignment = Alignment.End) {
+                    if (record.arrivalDate.isNotBlank()) {
+                        Text(
+                            text = record.arrivalDate,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            safeShareText(
+                                context,
+                                ShareSummary.formatMandiRate(record),
+                                "मंडी भाव शेयर करें"
+                            )
+                        }
+                    ) { Text("शेयर", fontSize = 11.5.sp) }
                 }
             }
 

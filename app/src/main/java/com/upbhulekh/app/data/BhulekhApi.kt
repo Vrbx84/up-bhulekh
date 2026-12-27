@@ -13,7 +13,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -24,7 +23,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -112,12 +110,12 @@ object BhulekhApi {
     private const val BASE = "https://upbhulekh.gov.in/PublicBhuApi/api"
     private val JSON_MEDIA = "application/json".toMediaType()
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val client = SharedHttp.client(
+        connectTimeoutSec = 10,
+        readTimeoutSec = 30,
+        writeTimeoutSec = 10,
+        retryOnConnectionFailure = true
+    )
 
     /** Background scope for prefetch / cache refresh; survives screen changes. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

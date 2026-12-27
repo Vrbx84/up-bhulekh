@@ -7,9 +7,7 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 /** One option of a portal <select> (value sent back + Hindi label shown). */
 data class VaadOption(val value: String, val label: String, val selected: Boolean = false)
@@ -72,11 +70,11 @@ object VaadApi {
 
     class Session {
         private val cookies = mutableListOf<Cookie>()
-        private val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .cookieJar(object : CookieJar {
+        private val client = SharedHttp.client(
+            connectTimeoutSec = 15,
+            readTimeoutSec = 30,
+            writeTimeoutSec = 15,
+            cookieJar = object : CookieJar {
                 override fun saveFromResponse(url: HttpUrl, newCookies: List<Cookie>) {
                     for (c in newCookies) {
                         cookies.removeAll { it.name == c.name && it.domain == c.domain }
@@ -85,8 +83,8 @@ object VaadApi {
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> =
                     cookies.filter { it.matches(url) }
-            })
-            .build()
+            }
+        )
 
         /** Last full page received; hidden fields are read from it. */
         private var page: String = ""

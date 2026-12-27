@@ -8,12 +8,10 @@ import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /** One level entry (district / tehsil / village) from Bhu-Naksha. */
 data class NakshaPlace(val code: String, val name: String, val nameEn: String)
@@ -39,11 +37,11 @@ object NakshaApi {
 
     class Session {
         private val cookies = mutableListOf<Cookie>()
-        private val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .cookieJar(object : CookieJar {
+        private val client = SharedHttp.client(
+            connectTimeoutSec = 15,
+            readTimeoutSec = 30,
+            writeTimeoutSec = 15,
+            cookieJar = object : CookieJar {
                 override fun saveFromResponse(url: HttpUrl, newCookies: List<Cookie>) {
                     for (c in newCookies) {
                         cookies.removeAll { it.name == c.name && it.domain == c.domain }
@@ -52,8 +50,8 @@ object NakshaApi {
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> =
                     cookies.filter { it.matches(url) }
-            })
-            .build()
+            }
+        )
 
         private var primed = false
 

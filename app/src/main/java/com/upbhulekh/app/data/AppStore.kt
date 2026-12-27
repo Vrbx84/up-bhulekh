@@ -3,11 +3,9 @@ package com.upbhulekh.app.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 data class FavoriteVillage(val district: District, val tehsil: Tehsil, val village: Village) {
     val id: String get() = "${district.code}|${tehsil.code}|${village.code}"
@@ -60,10 +58,10 @@ object AppStore {
     private const val KEY_FAV_OWNERS = "fav_owners_v1"
     private const val KEY_MONITOR = "monitor_khatas_v1"
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val httpClient = SharedHttp.client(
+        connectTimeoutSec = 8,
+        readTimeoutSec = 10
+    )
 
     private fun districtToJson(d: District) = JSONObject()
         .put("code", d.code).put("hindi", d.hindi).put("english", d.english)
@@ -139,14 +137,7 @@ object AppStore {
         }
     }
 
-    fun toggleFavoriteVillage(context: Context, item: FavoriteVillage): Boolean {
-        val list = loadFavoriteVillages(context).toMutableList()
-        val idx = list.indexOfFirst { it.id == item.id }
-        val added = if (idx >= 0) {
-            list.removeAt(idx); false
-        } else {
-            list.add(0, item); true
-        }
+    fun saveFavoriteVillages(context: Context, list: List<FavoriteVillage>) {
         val arr = JSONArray()
         list.forEach {
             arr.put(
@@ -158,6 +149,17 @@ object AppStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_FAV_VILLAGES, arr.toString()).apply()
+    }
+
+    fun toggleFavoriteVillage(context: Context, item: FavoriteVillage): Boolean {
+        val list = loadFavoriteVillages(context).toMutableList()
+        val idx = list.indexOfFirst { it.id == item.id }
+        val added = if (idx >= 0) {
+            list.removeAt(idx); false
+        } else {
+            list.add(0, item); true
+        }
+        saveFavoriteVillages(context, list)
         return added
     }
 
@@ -181,14 +183,7 @@ object AppStore {
         }
     }
 
-    fun toggleFavoriteOwner(context: Context, item: FavoriteOwner): Boolean {
-        val list = loadFavoriteOwners(context).toMutableList()
-        val idx = list.indexOfFirst { it.id == item.id }
-        val added = if (idx >= 0) {
-            list.removeAt(idx); false
-        } else {
-            list.add(0, item); true
-        }
+    fun saveFavoriteOwners(context: Context, list: List<FavoriteOwner>) {
         val arr = JSONArray()
         list.forEach {
             arr.put(
@@ -202,6 +197,17 @@ object AppStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_FAV_OWNERS, arr.toString()).apply()
+    }
+
+    fun toggleFavoriteOwner(context: Context, item: FavoriteOwner): Boolean {
+        val list = loadFavoriteOwners(context).toMutableList()
+        val idx = list.indexOfFirst { it.id == item.id }
+        val added = if (idx >= 0) {
+            list.removeAt(idx); false
+        } else {
+            list.add(0, item); true
+        }
+        saveFavoriteOwners(context, list)
         return added
     }
 
