@@ -576,32 +576,9 @@ private fun HomeScreen(
         ),
         HomeCategoryTab(
             id = "education",
-            title = "शिक्षा",
-            subtitle = "Sarkari Result, Jobs, Admit Card, Board",
+            title = "शिक्षा व नौकरी",
+            subtitle = "UP बोर्ड, भर्ती, छात्रवृत्ति (ऑफिशियल)",
             sections = listOf(
-                "Sarkari Result सेक्शन" to listOf(
-                    HomeItem("Sarkari Result (होम)", "ताज़ा फॉर्म, रिज़ल्ट व सरकारी अपडेट", PortalMode.WEB) {
-                        Screen.Web("Sarkari Result", "https://sarkariresult.com.cm/")
-                    },
-                    HomeItem("लेटेस्ट जॉब्स (Latest Jobs)", "नई सरकारी भर्ती ऑनलाइन फॉर्म", PortalMode.WEB) {
-                        Screen.Web("Latest Jobs", "https://sarkariresult.com.cm/latest-jobs/")
-                    },
-                    HomeItem("रिज़ल्ट (Results)", "सरकारी परीक्षा व बोर्ड परिणाम", PortalMode.WEB) {
-                        Screen.Web("Results", "https://sarkariresult.com.cm/result/")
-                    },
-                    HomeItem("एडमिट कार्ड (Admit Card)", "परीक्षा प्रवेश-पत्र डाउनलोड", PortalMode.WEB) {
-                        Screen.Web("Admit Card", "https://sarkariresult.com.cm/admit-card/")
-                    },
-                    HomeItem("आंसर की (Answer Key)", "आधिकारिक उत्तर कुंजी देखें", PortalMode.WEB) {
-                        Screen.Web("Answer Key", "https://sarkariresult.com.cm/answer-key/")
-                    },
-                    HomeItem("एडमिशन (Admission)", "कॉलेज, पॉलिटेक्निक व प्रवेश फॉर्म", PortalMode.WEB) {
-                        Screen.Web("Admission", "https://sarkariresult.com.cm/admission/")
-                    },
-                    HomeItem("सिलेबस (Syllabus)", "परीक्षा पैटर्न व पाठ्यक्रम PDF", PortalMode.WEB) {
-                        Screen.Web("Syllabus", "https://sarkariresult.com.cm/syllabus/")
-                    }
-                ),
                 "UP भर्ती व परीक्षा बोर्ड" to listOf(
                     HomeItem("UP पुलिस भर्ती (UPPRPB)", "सिपाही, SI व पुलिस भर्ती बोर्ड", PortalMode.WEB) {
                         Screen.Web("UPPRPB भर्ती", "https://uppbpb.gov.in/")
@@ -637,6 +614,9 @@ private fun HomeScreen(
                     },
                     HomeItem("बैंक भर्ती (IBPS)", "PO, Clerk व RRB बैंक परीक्षा", PortalMode.WEB) {
                         Screen.Web("IBPS", "https://www.ibps.in/")
+                    },
+                    HomeItem("National Career Service (NCS)", "भारत सरकार रोजगार पोर्टल", PortalMode.WEB) {
+                        Screen.Web("NCS Portal", "https://www.ncs.gov.in/")
                     }
                 ),
                 "स्कूल, छात्रवृत्ति व पढ़ाई" to listOf(
@@ -645,6 +625,9 @@ private fun HomeScreen(
                     },
                     HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.WEB) {
                         Screen.Web("UP छात्रवृत्ति", "https://scholarship.up.gov.in/")
+                    },
+                    HomeItem("राष्ट्रीय छात्रवृत्ति (NSP)", "केंद्रीय छात्रवृत्ति आवेदन पोर्टल", PortalMode.WEB) {
+                        Screen.Web("National Scholarship", "https://scholarships.gov.in/")
                     },
                     HomeItem("NCERT किताबें", "कक्षा 1 से 12 तक मुफ्त PDF किताबें", PortalMode.WEB) {
                         Screen.Web("NCERT", "https://ncert.nic.in/")
