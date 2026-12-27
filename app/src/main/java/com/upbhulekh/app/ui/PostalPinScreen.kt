@@ -15,9 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,11 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.upbhulekh.app.data.OfflineSqliteDb
 import com.upbhulekh.app.data.PostOfficeItem
 import com.upbhulekh.app.data.PostalPinApi
 import com.upbhulekh.app.ui.theme.GlassCard
@@ -46,63 +42,25 @@ fun PostalPinScreen(
     initialQuery: String = "",
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf(initialQuery) }
-    var upOnly by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
-    var sourceLabel by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<List<PostOfficeItem>>(emptyList()) }
 
-    fun runLiveFallback(q: String) {
+    fun runSearch() {
+        val q = query.trim()
+        if (q.isEmpty()) return
         scope.launch {
             loading = true
             searched = true
             error = null
             try {
-                val live = PostalPinApi.search(q)
-                results = live
-                sourceLabel = "लाइव India Post API (${live.size} परिणाम)"
+                results = PostalPinApi.search(q)
             } catch (e: Exception) {
                 results = emptyList()
-                sourceLabel = null
-                error = "ऑनलाइन जानकारी लोड नहीं हुई: ${e.message}"
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    fun runOfflineSearch() {
-        val q = query.trim()
-        if (q.length < 2) return
-        scope.launch {
-            loading = true
-            searched = true
-            error = null
-            sourceLabel = if (!OfflineSqliteDb.isPinUnpacked(context)) {
-                "पहली बार ऑफलाइन PIN DB तैयार हो रहा है..."
-            } else null
-            try {
-                val found = OfflineSqliteDb.searchPincode(context, q, upOnly = upOnly, limit = 80)
-                if (found.isNotEmpty()) {
-                    results = found
-                    sourceLabel = "ऑफ़लाइन SQLite + FTS5 (${found.size} परिणाम)"
-                } else {
-                    // Graceful live fallback when offline DB has no match
-                    val live = runCatching { PostalPinApi.search(q) }.getOrDefault(emptyList())
-                    results = live
-                    sourceLabel = if (live.isNotEmpty()) {
-                        "लाइव India Post API (${live.size} परिणाम)"
-                    } else {
-                        "ऑफ़लाइन खोज (0 परिणाम)"
-                    }
-                }
-            } catch (_: Exception) {
-                runLiveFallback(q)
-                return@launch
+                error = "जानकारी लोड नहीं हुई: ${e.message}"
             } finally {
                 loading = false
             }
@@ -110,7 +68,7 @@ fun PostalPinScreen(
     }
 
     LaunchedEffect(initialQuery) {
-        if (initialQuery.isNotBlank()) runOfflineSearch()
+        if (initialQuery.isNotBlank()) runSearch()
     }
 
     Scaffold(
@@ -131,43 +89,20 @@ fun PostalPinScreen(
                         OutlinedTextField(
                             value = query,
                             onValueChange = { query = it },
-                            label = { Text("6 अंकों का PIN कोड, डाकघर, ब्लॉक या जिला") },
-                            placeholder = { Text("जैसे: 230001 या Patti Pratapgarh") },
+                            label = { Text("6 अंकों का PIN कोड या डाकघर का नाम") },
+                            placeholder = { Text("जैसे: 230001 या Patti") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = upOnly,
-                                onClick = { upOnly = true },
-                                label = { Text("केवल UP (17,674+)", fontSize = 12.sp) }
-                            )
-                            FilterChip(
-                                selected = !upOnly,
-                                onClick = { upOnly = false },
-                                label = { Text("संपूर्ण भारत (1.54L+)", fontSize = 12.sp) }
-                            )
-                        }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Button(
+                            enabled = query.isNotBlank() && !loading,
+                            onClick = { runSearch() },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Button(
-                                enabled = query.trim().length >= 2 && !loading,
-                                onClick = { runOfflineSearch() },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (loading) "खोज जारी..." else "ऑफ़लाइन खोजें", fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                enabled = query.trim().length >= 2 && !loading,
-                                onClick = { runLiveFallback(query.trim()) }
-                            ) {
-                                Text("ऑनलाइन खोजें", fontSize = 12.5.sp)
-                            }
+                            Text(if (loading) "खोज जारी..." else "खोजें", fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            "स्रोत: India Post / data.gov.in (GODL-India) • लाइव फ़ॉलबैक: api.postalpincode.in",
+                            "स्रोत: India Post / api.postalpincode.in • ऑनलाइन खोज",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -179,19 +114,8 @@ fun PostalPinScreen(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(sourceLabel ?: "PIN कोड डेटा लोड हो रहा है...", fontSize = 13.sp)
+                        Text("India Post से डेटा आ रहा है...", fontSize = 13.sp)
                     }
-                }
-            }
-
-            if (!loading && sourceLabel != null && error == null) {
-                item {
-                    Text(
-                        sourceLabel!!,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
 
@@ -202,7 +126,7 @@ fun PostalPinScreen(
             if (searched && !loading && error == null && results.isEmpty()) {
                 item {
                     Text(
-                        "कोई डाकघर / PIN कोड परिणाम नहीं मिला। 'संपूर्ण भारत' या 'ऑनलाइन खोजें' आज़माएं।",
+                        "कोई डाकघर / PIN कोड परिणाम नहीं मिला।",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.5.sp
                     )

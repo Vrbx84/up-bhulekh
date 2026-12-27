@@ -61,7 +61,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **ऑल-इंडिया राज्य बोर्ड रिज़ल्ट (24):** `CISCE (ICSE/ISC)` + Bihar, Uttarakhand, MP, Rajasthan, Chhattisgarh, Haryana, Jharkhand, Punjab, HP, J&K, Maharashtra, Gujarat, Goa, West Bengal (10/12), Odisha (10/12), Assam, AP, Telangana, Karnataka, Kerala, Tamil Nadu.
 
 ### 6. टूल्स व सेटिंग (8)
-- **डाकघर / PIN कोड खोज** (`Hybrid`) — Offline **SQLite + FTS5** DB (`1,54,797` India Post offices, `17,674` UP, `GODL-India`) + live `api.postalpincode.in` fallback.
+- **डाकघर / PIN कोड खोज** (`Native`) — Online `api.postalpincode.in` lookup by 6-digit PIN or post office name (Block, District, Division).
 - **बैंक IFSC खोज** (`Native`) — Online `ifsc.razorpay.com` lookup (Bank, Branch, Address, MICR, Contact, `UPI`/`IMPS`/`NEFT`/`RTGS`, `razorpay/ifsc` MIT / RBI-NPCI).
 - **स्टाम्प ड्यूटी कैलकुलेटर (2026)** (`Offline`) — UP Male `7%`, Female `6%` (1% rebate up to ₹1 Cr), Joint M+F `6.5%`, Joint F+F `6%` + `1%` registration fee, Area×Circle Rate, WhatsApp Share & TTS + `igrsup.gov.in` verify link.
 - **भूमि शब्दकोश / गाइड** (`Offline`) — 22 UP land & revenue terms in plain Hindi (`धारा 24/34/80/116`, वरासत, दाखिल-खारिज, etc.) with bilingual `HindiMatcher` search & Hindi TTS.
@@ -72,7 +72,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 ### Offline-First, Typography, Audio & Animation Highlights
 - **Bundled `Noto Sans Devanagari` Fonts (SIL OFL 1.1)** — Regular & Bold `.ttf` wired into Compose `Typography` and both Hindi PDF generators (`KhatauniPdf` & `OriginalKhatauniPdf`) for crisp matra rendering on every Android phone.
-- **Offline SQLite + FTS5 Database (`assets/offline_db/pin_in.db.gz`)** — All-India Post PIN (`154,797` rows, `5.51 MB` gz) extracted lazily on `Dispatchers.IO` into `noBackupFilesDir`, with safe `LIKE` fallback on legacy OEM SQLite builds without FTS5; plus `GeoCacheDb` persistently caching UP districts/tehsils/villages. (Bank IFSC uses live `ifsc.razorpay.com` to keep APK slim.)
+- **Persistent Geography Cache (`GeoCacheDb`)** — SQLite cache storing UP districts (75 pre-seeded), fetched tehsils, and villages for offline bilingual lookup. (Bank IFSC & Postal PIN use lightweight online APIs to keep the APK ultra-slim.)
 - **Built-in Hindi Audio Read-Aloud (`TextToSpeech`, 0 MB)** — `सुनें 🔊` button on Khatauni/ROR summary, Mandi Rate highlights, Kisan Weather forecast, Stamp Duty summary, OCR output, and Glossary entries (`hi-IN` with default fallback & `DisposableEffect` cleanup).
 - **Lightweight Lottie Weather & State Animations** — Bundled `res/raw/*.json` weather/success animations (`lottie-compose`), respecting `LocalInspectionMode` and Android reduced-motion settings.
 
@@ -209,7 +209,7 @@ app/src/main/java/com/upbhulekh/app/
 - **App License:** [MIT License](LICENSE)
 - **Noto Sans Devanagari** (`app/src/main/res/font/`) — SIL Open Font License 1.1 (OFL)
 - **Bank IFSC API** — RBI / NPCI public data via [`razorpay/ifsc`](https://github.com/razorpay/ifsc) (`ifsc.razorpay.com`, MIT License)
-- **Postal PIN Directory** (`assets/offline_db/pin_in.db.gz`) — India Post / `data.gov.in` (GODL-India)
+- **Postal PIN API** — India Post / `api.postalpincode.in`
 - **UP District Boundaries GeoJSON** (`res/raw/up_districts.geojson`) — Simplified from [DataMeet Maps](https://github.com/datameet/maps) / `udit-001/india-maps-data` (CC BY 2.5 India)
 - **ML Kit Document Scanner & Devanagari Text Recognition** — Google ML Kit
 - **Lottie Compose** — Airbnb (Apache License 2.0)

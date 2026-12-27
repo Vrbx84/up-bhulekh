@@ -492,7 +492,7 @@ internal fun HomeScreen(
             subtitle = "PIN, IFSC, कैलकुलेटर व थीम",
             sections = listOf(
                 "नागरिक टूल्स व सेटिंग" to listOf(
-                    HomeItem("डाकघर / PIN कोड", "ऑफ़लाइन 1.54L+ SQLite FTS5 + लाइव", PortalMode.HYBRID) { Screen.PostalPin() },
+                    HomeItem("डाकघर / PIN कोड", "PIN या डाकघर नाम से ऑनलाइन खोजें", PortalMode.NATIVE) { Screen.PostalPin() },
                     HomeItem("बैंक IFSC खोज", "ऑनलाइन शाखा पता, MICR, UPI/NEFT", PortalMode.NATIVE) { Screen.Ifsc() },
                     HomeItem("स्टाम्प ड्यूटी कैलकुलेटर", "2026 UP दरें व महिला छूट गणना", PortalMode.LOCAL) { Screen.StampDuty },
                     HomeItem("भूमि शब्दकोश / गाइड", "22 राजस्व शब्द व धाराएँ (सरल हिंदी)", PortalMode.LOCAL) { Screen.Glossary },
