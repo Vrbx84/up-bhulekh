@@ -19,11 +19,14 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,7 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,10 +60,12 @@ import com.upbhulekh.app.ui.theme.GlassBannerSurface
 import com.upbhulekh.app.ui.theme.GlassCard
 import com.upbhulekh.app.ui.theme.LocalGlassPalette
 
+@OptIn(ExperimentalLayoutApi::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
+    val customTabColor = MaterialTheme.colorScheme.primary.toArgb()
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val pendingPopups = remember { mutableListOf<WebView>() }
     var canGoBack by remember { mutableStateOf(false) }
@@ -126,10 +134,13 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 GlassBannerSurface(
-                    modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 2.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 2.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    IconButton(onClick = { stepBack() }, modifier = Modifier.size(32.dp)) {
+                    IconButton(
+                        onClick = { stepBack() },
+                        modifier = Modifier.size(38.dp).semantics { contentDescription = "पिछले पेज पर जाएं" }
+                    ) {
                         Text("←", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
                     IconButton(
@@ -142,7 +153,7 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                             }
                         },
                         enabled = canGoForward,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(34.dp).semantics { contentDescription = "अगले पेज पर जाएं" }
                     ) {
                         Text(
                             "→",
@@ -165,13 +176,13 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                             errorMessage = null
                             webViewRef?.reload()
                         },
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(34.dp).semantics { contentDescription = "पेज दोबारा लोड करें" }
                     ) {
                         Text("↻", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
                     IconButton(
                         onClick = { openExternal(currentUrl) },
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(34.dp).semantics { contentDescription = "बाहरी ब्राउज़र में खोलें" }
                     ) {
                         Text("↗", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
@@ -182,13 +193,14 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                             val adapter = wv.createPrintDocumentAdapter(title)
                             pm.print(title, adapter, PrintAttributes.Builder().build())
                         },
-                        contentPadding = PaddingValues(horizontal = 5.dp)
+                        contentPadding = PaddingValues(horizontal = 5.dp),
+                        modifier = Modifier.semantics { contentDescription = "पेज को PDF या प्रिंट में सेव करें" }
                     ) {
                         Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
                     IconButton(
                         onClick = onBack,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(34.dp).semantics { contentDescription = "बंद करें" }
                     ) {
                         Text("✕", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
@@ -217,8 +229,18 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { openExternal(currentUrl) }) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Button(onClick = {
+                                openInCustomTab(context, currentUrl, customTabColor) {
+                                    openExternal(currentUrl)
+                                }
+                            }) {
+                                Text("Chrome Tab में खोलें", fontSize = 12.sp)
+                            }
+                            OutlinedButton(onClick = { openExternal(currentUrl) }) {
                                 Text("Chrome में खोलें ↗", fontSize = 12.sp)
                             }
                             OutlinedButton(onClick = {

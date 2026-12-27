@@ -1,5 +1,11 @@
 package com.upbhulekh.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,9 +46,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.upbhulekh.app.data.AppStore
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
+import com.upbhulekh.app.data.KhatauniMonitorWorker
 import com.upbhulekh.app.data.Tehsil
 import com.upbhulekh.app.data.Village
 import com.upbhulekh.app.ui.theme.GlassCard
@@ -62,6 +72,35 @@ fun MonitorDashboardScreen(
     var monitored by remember { mutableStateOf(AppStore.loadMonitored(context)) }
     var checking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var alertPrefs by remember { mutableStateOf(KhatauniMonitorWorker.loadPrefs(context)) }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val next = alertPrefs.copy(enabled = granted)
+        alertPrefs = next
+        KhatauniMonitorWorker.saveAndApply(context, next)
+        Toast.makeText(
+            context,
+            if (granted) "बैकग्राउंड बदलाव अलर्ट चालू हो गया।" else "नोटिफिकेशन अनुमति नहीं मिली।",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    fun updateAlertPrefs(next: com.upbhulekh.app.data.MonitorAlertPrefs) {
+        if (next.enabled && !alertPrefs.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                alertPrefs = next.copy(enabled = false)
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+        alertPrefs = next
+        KhatauniMonitorWorker.saveAndApply(context, next)
+    }
 
     fun reload() {
         favVillages = AppStore.loadFavoriteVillages(context)
@@ -130,6 +169,46 @@ fun MonitorDashboardScreen(
                 )
                 Button(enabled = !checking && monitored.isNotEmpty(), onClick = { checkAll() }) {
                     Text(if (checking) "जांच..." else "सभी चेक करें", fontSize = 12.sp)
+                }
+            }
+
+            GlassCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("बैकग्राउंड बदलाव अलर्ट", fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                            Text(
+                                if (alertPrefs.enabled) "चालू • बदलाव मिलने पर सूचना आएगी" else "बंद (डिफ़ॉल्ट)",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = alertPrefs.enabled,
+                            onCheckedChange = { on -> updateAlertPrefs(alertPrefs.copy(enabled = on)) }
+                        )
+                    }
+                    if (alertPrefs.enabled) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = !alertPrefs.weekly,
+                                onClick = { updateAlertPrefs(alertPrefs.copy(weekly = false)) },
+                                label = { Text("रोज़ाना (Daily)") }
+                            )
+                            FilterChip(
+                                selected = alertPrefs.weekly,
+                                onClick = { updateAlertPrefs(alertPrefs.copy(weekly = true)) },
+                                label = { Text("साप्ताहिक (Weekly)") }
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Wi-Fi केवल", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = alertPrefs.wifiOnly,
+                                onCheckedChange = { wifi -> updateAlertPrefs(alertPrefs.copy(wifiOnly = wifi)) }
+                            )
+                        }
+                    }
                 }
             }
             if (checking) {

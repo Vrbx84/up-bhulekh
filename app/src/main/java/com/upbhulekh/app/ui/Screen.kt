@@ -53,6 +53,7 @@ sealed class Screen {
     ) : Screen()
     object Monitor : Screen()
     object Settings : Screen()
+    data class PdfViewer(val title: String, val uriString: String) : Screen()
 }
 
 /**
@@ -152,6 +153,7 @@ object ScreenStackSerializer {
                 }
                 is Screen.Monitor -> o.put("t", "monitor")
                 is Screen.Settings -> o.put("t", "settings")
+                is Screen.PdfViewer -> o.put("t", "pdf").put("title", s.title).put("uri", s.uriString)
             }
             arr.put(o)
         }
@@ -218,6 +220,10 @@ object ScreenStackSerializer {
                     )
                     "monitor" -> Screen.Monitor
                     "settings" -> Screen.Settings
+                    "pdf" -> {
+                        val u = o.optString("uri")
+                        if (u.isBlank()) null else Screen.PdfViewer(o.optString("title"), u)
+                    }
                     else -> null
                 }
                 if (screen != null) result.add(screen)

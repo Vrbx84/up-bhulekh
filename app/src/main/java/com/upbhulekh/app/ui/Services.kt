@@ -386,7 +386,11 @@ private fun saveRateCache(
  * Successful lists are cached per district|SRO.
  */
 @Composable
-fun CircleRateScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) -> Unit) {
+fun CircleRateScreen(
+    onBack: () -> Unit,
+    onOpenWeb: (String, String, String?) -> Unit,
+    onOpenPdf: ((String, Uri) -> Unit)? = null
+) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var district by remember { mutableStateOf<District?>(null) }
     var sros by remember { mutableStateOf<List<com.upbhulekh.app.data.SroOffice>>(emptyList()) }
@@ -517,7 +521,8 @@ fun CircleRateScreen(onBack: () -> Unit, onOpenWeb: (String, String, String?) ->
                                                 val uri = KhatauniPdf.saveToDownloads(
                                                     context, fileName
                                                 ) { out -> out.write(bytes) }
-                                                KhatauniPdf.openPdf(context, uri)
+                                                if (onOpenPdf != null) onOpenPdf(doc.label, uri)
+                                                else KhatauniPdf.openPdf(context, uri)
                                             } catch (e: Exception) {
                                                 error = "PDF डाउनलोड नहीं हो पाया। " +
                                                     "सर्वर धीमा है, फिर से कोशिश करें।"

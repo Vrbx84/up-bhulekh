@@ -38,6 +38,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,14 +70,14 @@ fun AppBar(
         GlassBannerSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 6.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
             if (onBack != null) {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "पीछे जाएं" }
                 ) {
                     Text(
                         "←",
@@ -92,12 +94,15 @@ fun AppBar(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = g.bannerContent,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).padding(vertical = 4.dp)
             )
             if (onSearch != null) {
-                TextButton(onClick = onSearch) {
+                TextButton(
+                    onClick = onSearch,
+                    modifier = Modifier.semantics { contentDescription = "वैश्विक खोज खोलें" }
+                ) {
                     Text(
                         "खोज",
                         fontSize = 13.sp,
@@ -109,7 +114,7 @@ fun AppBar(
             if (onSettings != null) {
                 IconButton(
                     onClick = onSettings,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "सेटिंग और थीम" }
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_settings),

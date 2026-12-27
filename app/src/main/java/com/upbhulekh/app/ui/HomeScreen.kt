@@ -53,6 +53,7 @@ private enum class PortalMode(val label: String) {
     NATIVE("Native"),
     HYBRID("Hybrid"),
     WEB("Web"),
+    CUSTOM_TAB("Chrome Tab"),
     LOCAL("Offline")
 }
 
@@ -81,6 +82,11 @@ private fun PortalModeBadge(mode: PortalMode) {
             Triple(Color(0x2E38BDF8), Color(0x7338BDF8), Color(0xFF7DD3FC))
         } else {
             Triple(Color(0x1F0369A1), Color(0x550369A1), Color(0xFF0369A1))
+        }
+        PortalMode.CUSTOM_TAB -> if (isDark) {
+            Triple(Color(0x2EA78BFA), Color(0x73A78BFA), Color(0xFFC4B5FD))
+        } else {
+            Triple(Color(0x1F6D28D9), Color(0x556D28D9), Color(0xFF6D28D9))
         }
         PortalMode.LOCAL -> if (isDark) {
             Triple(Color(0x24FFFFFF), Color(0x4DFFFFFF), Color(0xFFE2E8F0))
@@ -232,18 +238,18 @@ internal fun HomeScreen(
                     HomeItem("eGramSwaraj / पंचायत", "ग्राम पंचायत कार्य व भुगतान रिपोर्ट", PortalMode.WEB) {
                         Screen.Web("eGramSwaraj / पंचायत", "https://egramswaraj.gov.in/")
                     },
-                    HomeItem("परिवार आईडी (Family ID)", "एक परिवार एक पहचान पंजीकरण", PortalMode.WEB) {
+                    HomeItem("परिवार आईडी (Family ID)", "एक परिवार एक पहचान पंजीकरण", PortalMode.CUSTOM_TAB) {
                         Screen.Web("परिवार आईडी (Family ID)", "https://familyid.up.gov.in/")
                     }
                 ),
                 "शिक्षा, पेंशन व रोजगार" to listOf(
-                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.WEB) {
+                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.CUSTOM_TAB) {
                         Screen.Web("UP छात्रवृत्ति", "https://scholarship.up.gov.in/")
                     },
                     HomeItem("UP पेंशन पोर्टल (SSPY)", "वृद्धावस्था, विधवा व दिव्यांग पेंशन", PortalMode.WEB) {
                         Screen.Web("UP पेंशन पोर्टल (SSPY)", "https://sspy-up.gov.in/")
                     },
-                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण", PortalMode.WEB) {
+                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण", PortalMode.CUSTOM_TAB) {
                         Screen.Web("UP रोजगार संगम", "https://sewayojan.up.nic.in/")
                     }
                 ),
@@ -259,7 +265,7 @@ internal fun HomeScreen(
                     HomeItem("UP बिजली बिल (UPPCL)", "बिजली बिल देखें और भुगतान करें", PortalMode.WEB) {
                         Screen.Web("UP बिजली बिल (UPPCL)", "https://uppcl.org/")
                     },
-                    HomeItem("वोटर पोर्टल (ECI)", "मतदाता सूची, EPIC व फॉर्म स्थिति", PortalMode.WEB) {
+                    HomeItem("वोटर पोर्टल (ECI)", "मतदाता सूची, EPIC व फॉर्म स्थिति", PortalMode.CUSTOM_TAB) {
                         Screen.Web("वोटर पोर्टल (ECI)", "https://voters.eci.gov.in/")
                     },
                     HomeItem("जनसुनवाई (वेब पोर्टल)", "ऑनलाइन शिकायत व निस्तारण", PortalMode.WEB) {
@@ -292,7 +298,7 @@ internal fun HomeScreen(
                     HomeItem("UP बोर्ड (UPMSP)", "कक्षा 10वीं / 12वीं बोर्ड रिज़ल्ट", PortalMode.WEB) {
                         Screen.Web("UPMSP Board", "https://upmsp.edu.in/")
                     },
-                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण", PortalMode.WEB) {
+                    HomeItem("UP रोजगार संगम (Sewayojan)", "सरकारी/प्राइवेट नौकरी पंजीकरण", PortalMode.CUSTOM_TAB) {
                         Screen.Web("UP रोजगार संगम", "https://sewayojan.up.nic.in/")
                     }
                 ),
@@ -303,16 +309,16 @@ internal fun HomeScreen(
                     HomeItem("UPSC पोर्टल", "IAS, NDA, CDS व सिविल सेवा", PortalMode.WEB) {
                         Screen.Web("UPSC", "https://www.upsc.gov.in/")
                     },
-                    HomeItem("रेलवे भर्ती (RRB Apply)", "Group D, NTPC, ALP व JE आवेदन", PortalMode.WEB) {
+                    HomeItem("रेलवे भर्ती (RRB Apply)", "Group D, NTPC, ALP व JE आवेदन", PortalMode.CUSTOM_TAB) {
                         Screen.Web("RRB Apply", "https://www.rrbapply.gov.in/")
                     },
                     HomeItem("NTA परीक्षा", "NEET, JEE Main व CUET पोर्टल", PortalMode.WEB) {
                         Screen.Web("NTA", "https://nta.ac.in/")
                     },
-                    HomeItem("बैंक भर्ती (IBPS)", "PO, Clerk व RRB बैंक परीक्षा", PortalMode.WEB) {
+                    HomeItem("बैंक भर्ती (IBPS)", "PO, Clerk व RRB बैंक परीक्षा", PortalMode.CUSTOM_TAB) {
                         Screen.Web("IBPS", "https://www.ibps.in/")
                     },
-                    HomeItem("National Career Service (NCS)", "भारत सरकार रोजगार पोर्टल", PortalMode.WEB) {
+                    HomeItem("National Career Service (NCS)", "भारत सरकार रोजगार पोर्टल", PortalMode.CUSTOM_TAB) {
                         Screen.Web("NCS Portal", "https://ncs.gov.in/")
                     }
                 ),
@@ -320,10 +326,10 @@ internal fun HomeScreen(
                     HomeItem("CBSE बोर्ड / रिज़ल्ट", "CBSE नोटिस, 10वीं/12वीं परिणाम", PortalMode.WEB) {
                         Screen.Web("CBSE", "https://www.cbse.gov.in/")
                     },
-                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.WEB) {
+                    HomeItem("UP छात्रवृत्ति (Scholarship)", "छात्रवृत्ति आवेदन व भुगतान स्टेटस", PortalMode.CUSTOM_TAB) {
                         Screen.Web("UP छात्रवृत्ति", "https://scholarship.up.gov.in/")
                     },
-                    HomeItem("राष्ट्रीय छात्रवृत्ति (NSP)", "केंद्रीय छात्रवृत्ति आवेदन पोर्टल", PortalMode.WEB) {
+                    HomeItem("राष्ट्रीय छात्रवृत्ति (NSP)", "केंद्रीय छात्रवृत्ति आवेदन पोर्टल", PortalMode.CUSTOM_TAB) {
                         Screen.Web("National Scholarship", "https://scholarships.gov.in/")
                     },
                     HomeItem("NCERT किताबें", "कक्षा 1–12 अध्याय PDF (ncert.nic.in)", PortalMode.NATIVE) {
@@ -344,7 +350,7 @@ internal fun HomeScreen(
                     HomeItem("UP बोर्ड रिज़ल्ट (10वीं/12वीं)", "UPMSP हाईस्कूल व इंटरमीडिएट परिणाम", PortalMode.WEB) {
                         Screen.Web("UP Board Results", "https://upresults.nic.in/")
                     },
-                    HomeItem("DigiLocker मार्कशीट", "डिजिटल प्रमाण-पत्र व मार्कशीट", PortalMode.WEB) {
+                    HomeItem("DigiLocker मार्कशीट", "डिजिटल प्रमाण-पत्र व मार्कशीट", PortalMode.CUSTOM_TAB) {
                         Screen.Web("DigiLocker Results", "https://results.digilocker.gov.in/")
                     },
                     HomeItem("भारत सरकार बोर्ड रिज़ल्ट", "केंद्रीय व राज्य बोर्ड पोर्टल", PortalMode.WEB) {
@@ -353,7 +359,7 @@ internal fun HomeScreen(
                     HomeItem("CBSE रिज़ल्ट", "आधिकारिक CBSE वेबसाइट व परिणाम", PortalMode.WEB) {
                         Screen.Web("CBSE Results", "https://www.cbse.gov.in/")
                     },
-                    HomeItem("रोज़गार समाचार (Official)", "भारत सरकार की साप्ताहिक भर्ती सूचना", PortalMode.WEB) {
+                    HomeItem("रोज़गार समाचार (Official)", "भारत सरकार की साप्ताहिक भर्ती सूचना", PortalMode.CUSTOM_TAB) {
                         Screen.Web("Employment News", "https://employmentnews.gov.in/")
                     }
                 ),

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upbhulekh.app.data.ShareSummary
 import com.upbhulekh.app.data.WeatherApi
 import com.upbhulekh.app.data.WeatherDistrict
 import com.upbhulekh.app.data.WeatherResult
@@ -37,6 +40,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun WeatherScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<WeatherDistrict?>(null) }
     var showPicker by remember { mutableStateOf(false) }
@@ -125,6 +129,17 @@ fun WeatherScreen(onBack: () -> Unit) {
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            OutlinedButton(
+                                onClick = {
+                                    safeShareText(
+                                        context,
+                                        ShareSummary.formatWeather(res),
+                                        "मौसम जानकारी शेयर करें"
+                                    )
+                                }
+                            ) {
+                                Text("WhatsApp / शेयर करें", fontSize = 12.5.sp)
+                            }
                         }
                     }
                 }

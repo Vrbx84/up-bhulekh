@@ -1,9 +1,17 @@
 package com.upbhulekh.app.ui
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -408,6 +416,21 @@ fun GlobalSearchPopup(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            val voiceLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) { res ->
+                if (res.resultCode == Activity.RESULT_OK) {
+                    val spoken = res.data
+                        ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                        ?.firstOrNull()
+                        ?.trim()
+                    if (!spoken.isNullOrEmpty()) {
+                        query = spoken
+                        runSearch()
+                    }
+                }
+            }
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -420,6 +443,23 @@ fun GlobalSearchPopup(
                 ) {
                     Text(if (searching) "खोज रहे हैं..." else "खोजें", fontWeight = FontWeight.Bold)
                 }
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "नाम, गाँव या सेवा बोलें")
+                        }
+                        try {
+                            voiceLauncher.launch(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, "इस फ़ोन में वॉइस सर्च उपलब्ध नहीं है।", Toast.LENGTH_SHORT).show()
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "वॉइस सर्च शुरू नहीं हो सका।", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.semantics { contentDescription = "बोलकर खोजें" }
+                ) { Text("माइक", fontSize = 12.5.sp) }
                 val d = district; val t = tehsil; val v = village
                 if (d != null && t != null && v != null) {
                     val vPinned = favVillageIds.contains("${d.code}|${t.code}|${v.code}")

@@ -34,10 +34,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.net.Uri
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import com.upbhulekh.app.data.NcertApi
 import com.upbhulekh.app.data.NcertBook
+import com.upbhulekh.app.data.SharedHttp
 import com.upbhulekh.app.ui.theme.GlassCard
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import java.io.File
 
 /**
  * Native NCERT Textbooks browser.
@@ -48,10 +56,46 @@ import kotlinx.coroutines.launch
 @Composable
 fun NcertScreen(
     onBack: () -> Unit,
-    onOpenWeb: (String, String) -> Unit
+    onOpenWeb: (String, String) -> Unit,
+    onOpenPdf: ((String, Uri) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var downloadingUrl by remember { mutableStateOf<String?>(null) }
+
+    fun openChapterPdf(label: String, pdfUrl: String, fileName: String) {
+        if (onOpenPdf == null) {
+            safeOpenUrl(context, pdfUrl)
+            return
+        }
+        scope.launch {
+            downloadingUrl = pdfUrl
+            try {
+                val uri = withContext(Dispatchers.IO) {
+                    val dir = File(context.cacheDir, "ncert_pdfs").apply { mkdirs() }
+                    val file = File(dir, fileName)
+                    if (!file.exists() || file.length() < 1000L) {
+                        val req = Request.Builder().url(pdfUrl).header("User-Agent", "UPInfoHub/1.12").build()
+                        SharedHttp.base.newCall(req).execute().use { resp ->
+                            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                            val bytes = resp.body?.bytes() ?: ByteArray(0)
+                            if (bytes.size < 4 || bytes[0] != '%'.code.toByte() || bytes[1] != 'P'.code.toByte()) {
+                                throw IllegalStateException("PDF फ़ॉर्मैट अमान्य")
+                            }
+                            file.writeBytes(bytes)
+                        }
+                    }
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                }
+                onOpenPdf(label, uri)
+            } catch (_: Exception) {
+                Toast.makeText(context, "ऐप में PDF डाउनलोड नहीं हुई — ब्राउज़र में खोल रहे हैं।", Toast.LENGTH_SHORT).show()
+                safeOpenUrl(context, pdfUrl)
+            } finally {
+                downloadingUrl = null
+            }
+        }
+    }
 
     var catalog by remember { mutableStateOf<List<NcertBook>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -163,21 +207,40 @@ fun NcertScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { safeOpenUrl(context, book.prelimsPdfUrl) }) {
-                                Text("प्रारंभिक (Prelims)")
+                            OutlinedButton(
+                                enabled = downloadingUrl == null,
+                                onClick = {
+                                    openChapterPdf(
+                                        "${book.title} — प्रारंभिक",
+                                        book.prelimsPdfUrl,
+                                        "${book.bookCode}_ps.pdf"
+                                    )
+                                }
+                            ) {
+                                Text(if (downloadingUrl == book.prelimsPdfUrl) "लोड..." else "प्रारंभिक (Prelims)")
                             }
                             OutlinedButton(onClick = { safeOpenUrl(context, book.fullBookZipUrl) }) {
                                 Text("पूरी किताब (ZIP)")
                             }
                         }
-                        Text("अध्याय PDF खोलें / डाउनलोड करें:", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                        Text("अध्याय PDF (इन-ऐप व्यूअर में खोलें):", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             for (ch in 1..book.endChapter) {
-                                Button(onClick = { safeOpenUrl(context, book.chapterPdfUrl(ch)) }) {
-                                    Text("अध्याय $ch", fontSize = 12.5.sp)
+                                val chUrl = book.chapterPdfUrl(ch)
+                                Button(
+                                    enabled = downloadingUrl == null,
+                                    onClick = {
+                                        openChapterPdf(
+                                            "${book.title} — अध्याय $ch",
+                                            chUrl,
+                                            "${book.bookCode}_${ch.toString().padStart(2, '0')}.pdf"
+                                        )
+                                    }
+                                ) {
+                                    Text(if (downloadingUrl == chUrl) "..." else "अध्याय $ch", fontSize = 12.5.sp)
                                 }
                             }
                         }

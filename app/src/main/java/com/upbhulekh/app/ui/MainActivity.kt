@@ -1,9 +1,12 @@
 package com.upbhulekh.app.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,9 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material3.MaterialTheme
 import com.upbhulekh.app.data.AppStore
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
+import com.upbhulekh.app.data.KhatauniMonitorWorker
 import com.upbhulekh.app.data.Tehsil
 import com.upbhulekh.app.data.UpdateInfo
 import com.upbhulekh.app.data.Village
@@ -23,14 +30,21 @@ import com.upbhulekh.app.ui.theme.loadSavedTheme
 import com.upbhulekh.app.ui.theme.saveTheme
 
 class MainActivity : ComponentActivity() {
+    private var openMonitorTrigger = mutableStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         BhulekhApi.init(this)
         BhulekhApi.warmUp()
+        if (intent?.getBooleanExtra(KhatauniMonitorWorker.EXTRA_OPEN_MONITOR, false) == true) {
+            openMonitorTrigger.value++
+        }
         setContent {
             var currentTheme by remember { mutableStateOf(loadSavedTheme(this)) }
             UPBhulekhTheme(themePreset = currentTheme) {
-                GlassBackdrop {
+                val customTabColor = MaterialTheme.colorScheme.primary.toArgb()
+                GlassBackdrop(modifier = Modifier.navigationBarsPadding()) {
                     var backStack by rememberSaveable(stateSaver = ScreenStackSaver) {
                         mutableStateOf(listOf<Screen>(Screen.Home))
                     }
@@ -41,6 +55,7 @@ class MainActivity : ComponentActivity() {
                     var selectedTabId by rememberSaveable { mutableStateOf("land") }
                     var homeSearchText by rememberSaveable { mutableStateOf("") }
                     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+                    val monitorSignal by openMonitorTrigger
 
                     fun push(target: Screen) {
                         backStack = backStack + target
@@ -54,6 +69,22 @@ class MainActivity : ComponentActivity() {
 
                     fun goHome() {
                         backStack = listOf(Screen.Home)
+                    }
+
+                    fun openWebOrCustomTab(title: String, url: String, jsAfterLoad: String? = null) {
+                        if (jsAfterLoad == null && shouldOpenInCustomTab(url)) {
+                            openInCustomTab(this@MainActivity, url, customTabColor) {
+                                push(Screen.Web(title, url, null))
+                            }
+                        } else {
+                            push(Screen.Web(title, url, jsAfterLoad))
+                        }
+                    }
+
+                    LaunchedEffect(monitorSignal) {
+                        if (monitorSignal > 0 && backStack.lastOrNull() !is Screen.Monitor) {
+                            push(Screen.Monitor)
+                        }
                     }
 
                     LaunchedEffect(Unit) {
@@ -79,26 +110,43 @@ class MainActivity : ComponentActivity() {
                             updateInfo = updateInfo,
                             pendingSearch = pendingSearch,
                             onClearPendingSearch = { pendingSearch = null },
-                            onOpen = { push(it) }
+                            onOpen = { target ->
+                                if (target is Screen.Web && target.jsAfterLoad == null && shouldOpenInCustomTab(target.url)) {
+                                    openInCustomTab(this@MainActivity, target.url, customTabColor) {
+                                        push(target)
+                                    }
+                                } else {
+                                    push(target)
+                                }
+                            }
                         )
                         is Screen.Khatauni -> KhatauniScreen(
                             preset = s.preset,
                             khasraMode = s.khasraMode,
                             onBack = { pop() }
                         )
-                        is Screen.SavedPdfs -> SavedPdfsScreen { pop() }
+                        is Screen.SavedPdfs -> SavedPdfsScreen(
+                            onBack = { pop() },
+                            onOpenPdf = { title, uri -> push(Screen.PdfViewer(title, uri.toString())) }
+                        )
+                        is Screen.PdfViewer -> PdfViewerScreen(
+                            uriString = s.uriString,
+                            title = s.title,
+                            onBack = { pop() }
+                        )
                         is Screen.Officers -> OfficerContactsScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
                         is Screen.Registry -> RegistryScreen(
                             initialDistrict = s.district,
                             onBack = { pop() },
-                            onOpenWeb = { title, url, js -> push(Screen.Web(title, url, js)) }
+                            onOpenWeb = { title, url, js -> openWebOrCustomTab(title, url, js) }
                         )
                         is Screen.CircleRate -> CircleRateScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url, js -> push(Screen.Web(title, url, js)) }
+                            onOpenWeb = { title, url, js -> openWebOrCustomTab(title, url, js) },
+                            onOpenPdf = { title, uri -> push(Screen.PdfViewer(title, uri.toString())) }
                         )
                         is Screen.MandiRate -> MandiRateScreen(
                             onBack = { pop() }
@@ -114,27 +162,28 @@ class MainActivity : ComponentActivity() {
                         )
                         is Screen.UpPolice -> UpPoliceScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
                         is Screen.Ecourts -> EcourtsScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
                         is Screen.Ncert -> NcertScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) },
+                            onOpenPdf = { title, uri -> push(Screen.PdfViewer(title, uri.toString())) }
                         )
                         is Screen.EdistrictStatus -> EdistrictStatusScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
                         is Screen.Varasat -> VarasatScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
                         is Screen.Jansunwai -> JansunwaiScreen(
                             onBack = { pop() },
-                            onOpenWeb = { title, url -> push(Screen.Web(title, url)) }
+                            onOpenWeb = { title, url -> openWebOrCustomTab(title, url) }
                         )
                         is Screen.Vaad -> VaadScreen(
                             initialMode = s.mode,
@@ -173,6 +222,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(KhatauniMonitorWorker.EXTRA_OPEN_MONITOR, false)) {
+            openMonitorTrigger.value++
         }
     }
 }

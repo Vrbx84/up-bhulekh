@@ -120,7 +120,10 @@ private fun sharePdf(context: Context, pdf: SavedPdf) {
 }
 
 @Composable
-fun SavedPdfsScreen(onBack: () -> Unit) {
+fun SavedPdfsScreen(
+    onBack: () -> Unit,
+    onOpenPdf: ((String, Uri) -> Unit)? = null
+) {
     val context = LocalContext.current
     var pdfs by remember { mutableStateOf<List<SavedPdf>?>(null) }
     LaunchedEffect(Unit) { pdfs = loadSavedPdfs(context) }
@@ -165,11 +168,17 @@ fun SavedPdfsScreen(onBack: () -> Unit) {
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Button(onClick = { KhatauniPdf.openPdf(context, pdf.uri) }) {
+                                        Button(onClick = {
+                                            if (onOpenPdf != null) onOpenPdf(pdf.name, pdf.uri)
+                                            else KhatauniPdf.openPdf(context, pdf.uri)
+                                        }) {
                                             Text("खोलें")
                                         }
+                                        OutlinedButton(onClick = { KhatauniPdf.openPdf(context, pdf.uri) }) {
+                                            Text("बाहरी ऐप")
+                                        }
                                         OutlinedButton(onClick = { sharePdf(context, pdf) }) {
-                                            Text("भेजें / Share")
+                                            Text("शेयर")
                                         }
                                     }
                                 }

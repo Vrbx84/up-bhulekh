@@ -61,6 +61,7 @@ import com.upbhulekh.app.data.HindiMatcher
 import com.upbhulekh.app.data.Owner
 import com.upbhulekh.app.data.RecordRow
 import com.upbhulekh.app.data.RorDetail
+import com.upbhulekh.app.data.ShareSummary
 import com.upbhulekh.app.data.Tehsil
 import com.upbhulekh.app.data.Village
 import com.upbhulekh.app.ui.theme.GlassCard
@@ -679,6 +680,18 @@ internal fun KhatauniScreen(preset: Preset?, khasraMode: Boolean = false, onBack
             buttons = {
                 val record = rorRecord
                 if (record != null) {
+                    OutlinedButton(
+                        onClick = {
+                            val dName = district?.hindi.orEmpty()
+                            val tName = tehsil?.hindi.orEmpty()
+                            val vName = village?.hindi.orEmpty()
+                            val summary = ShareSummary.formatKhatauni(vName, tName, dName, detail)
+                            safeShareText(context, summary, "खतौनी सारांश शेयर करें")
+                        }
+                    ) {
+                        Text("शेयर", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(6.dp))
                     OutlinedButton(
                         onClick = {
                             ror = null

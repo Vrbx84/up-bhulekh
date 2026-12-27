@@ -74,3 +74,21 @@ fun safeEmail(context: Context, address: String): Boolean {
         "ईमेल भेजने के लिए कोई ऐप नहीं मिला।"
     )
 }
+
+/** Shares formatted plain text (WhatsApp / Telegram / Messages / etc.). */
+fun safeShareText(
+    context: Context,
+    text: String,
+    chooserTitle: String = "शेयर करें"
+): Boolean {
+    if (text.isBlank()) return false
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    return safeStartActivity(
+        context,
+        Intent.createChooser(intent, chooserTitle),
+        "शेयर करने के लिए कोई ऐप नहीं मिला।"
+    )
+}
