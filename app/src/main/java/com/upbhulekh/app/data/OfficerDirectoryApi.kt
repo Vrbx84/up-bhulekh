@@ -245,33 +245,35 @@ object OfficerDirectoryApi {
         }
     }
 
-    fun loadCache(context: Context, slug: String): OfficerDirectoryResult? = try {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(slug, null) ?: return null
-        val obj = JSONObject(raw)
-        val arr = obj.optJSONArray("officers") ?: return null
-        val list = List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            val pArr = o.optJSONArray("phones")
-            val phones = if (pArr != null) {
-                List(pArr.length()) { j -> pArr.optString(j) }
-            } else emptyList()
-            OfficerContact(
-                name = o.optString("name"),
-                designation = o.optString("designation"),
-                address = o.optString("address"),
-                phones = phones,
-                email = o.optString("email")
+    fun loadCache(context: Context, slug: String): OfficerDirectoryResult? {
+        return try {
+            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(slug, null) ?: return null
+            val obj = JSONObject(raw)
+            val arr = obj.optJSONArray("officers") ?: return null
+            val list = List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                val pArr = o.optJSONArray("phones")
+                val phones = if (pArr != null) {
+                    List(pArr.length()) { j -> pArr.optString(j) }
+                } else emptyList()
+                OfficerContact(
+                    name = o.optString("name"),
+                    designation = o.optString("designation"),
+                    address = o.optString("address"),
+                    phones = phones,
+                    email = o.optString("email")
+                )
+            }
+            if (list.isEmpty()) null else OfficerDirectoryResult(
+                districtSlug = obj.optString("slug", slug),
+                sourceUrl = obj.optString("sourceUrl"),
+                officers = list,
+                fetchedAtMs = obj.optLong("fetchedAtMs", 0L),
+                fromCache = true
             )
+        } catch (_: Exception) {
+            null
         }
-        if (list.isEmpty()) null else OfficerDirectoryResult(
-            districtSlug = obj.optString("slug", slug),
-            sourceUrl = obj.optString("sourceUrl"),
-            officers = list,
-            fetchedAtMs = obj.optLong("fetchedAtMs", 0L),
-            fromCache = true
-        )
-    } catch (_: Exception) {
-        null
     }
 }
