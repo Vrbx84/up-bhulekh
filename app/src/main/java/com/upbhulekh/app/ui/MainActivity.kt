@@ -129,6 +129,10 @@ private sealed class Screen {
     object Jansunwai : Screen()
     object CircleRate : Screen()
     object MandiRate : Screen()
+    object Weather : Screen()
+    object PostalPin : Screen()
+    object Ifsc : Screen()
+    object UpPolice : Screen()
     data class Registry(val district: District? = null) : Screen()
     data class Vaad(
         val mode: Int,
@@ -209,6 +213,19 @@ class MainActivity : ComponentActivity() {
                         )
                         is Screen.MandiRate -> MandiRateScreen(
                             onBack = { screen = Screen.Home }
+                        )
+                        is Screen.Weather -> WeatherScreen(
+                            onBack = { screen = Screen.Home }
+                        )
+                        is Screen.PostalPin -> PostalPinScreen(
+                            onBack = { screen = Screen.Home }
+                        )
+                        is Screen.Ifsc -> IfscScreen(
+                            onBack = { screen = Screen.Home }
+                        )
+                        is Screen.UpPolice -> UpPoliceScreen(
+                            onBack = { screen = Screen.Home },
+                            onOpenWeb = { title, url -> screen = Screen.Web(title, url) }
                         )
                         is Screen.EdistrictStatus -> EdistrictStatusScreen(
                             onBack = { screen = Screen.Home },
@@ -486,11 +503,12 @@ private fun HomeScreen(
         ),
         HomeCategoryTab(
             id = "mandi",
-            title = "मंडी भाव",
-            subtitle = "ताज़ा दैनिक मंडी रेट",
+            title = "मंडी व मौसम",
+            subtitle = "दैनिक मंडी रेट व 7-दिन मौसम",
             sections = listOf(
-                "मंडी सेवाएं" to listOf(
-                    HomeItem("मंडी भाव (दैनिक)", "ताज़ा कृषि मंडी रेट देखें", PortalMode.NATIVE) { Screen.MandiRate }
+                "मंडी व किसान मौसम" to listOf(
+                    HomeItem("मंडी भाव (दैनिक)", "ताज़ा कृषि मंडी रेट देखें", PortalMode.NATIVE) { Screen.MandiRate },
+                    HomeItem("किसान मौसम (7-दिन)", "UP के 75 जिलों का लाइव मौसम व बारिश", PortalMode.NATIVE) { Screen.Weather }
                 )
             )
         ),
@@ -532,6 +550,14 @@ private fun HomeScreen(
                         Screen.Web("UP रोजगार संगम", "https://sewayojan.up.nic.in/")
                     }
                 ),
+                "न्यायालय व पुलिस" to listOf(
+                    HomeItem("eCourts ज़िला न्यायालय", "CNR / केस स्थिति (District Court)", PortalMode.WEB) {
+                        Screen.Web("eCourts ज़िला न्यायालय", "https://services.ecourts.gov.in/ecourtindia_v6/")
+                    },
+                    HomeItem("UP पुलिस जनहित सेवाएं", "112/1090 हेल्पलाइन, e-FIR व सत्यापन", PortalMode.HYBRID) {
+                        Screen.UpPolice
+                    }
+                ),
                 "अन्य उपयोगी पोर्टल" to listOf(
                     HomeItem("UP बिजली बिल (UPPCL)", "बिजली बिल देखें और भुगतान करें", PortalMode.WEB) {
                         Screen.Web("UP बिजली बिल (UPPCL)", "https://uppcl.org/")
@@ -551,9 +577,11 @@ private fun HomeScreen(
         HomeCategoryTab(
             id = "tools",
             title = "टूल्स व सेटिंग",
-            subtitle = "यूनिट कनवर्टर व थीम",
+            subtitle = "PIN, IFSC, कैलकुलेटर व थीम",
             sections = listOf(
-                "टूल्स व सेटिंग" to listOf(
+                "नागरिक टूल्स व सेटिंग" to listOf(
+                    HomeItem("डाकघर / PIN कोड", "PIN या डाकघर नाम से ब्लॉक/जिला खोजें", PortalMode.NATIVE) { Screen.PostalPin },
+                    HomeItem("बैंक IFSC खोज", "शाखा पता, MICR, UPI/NEFT/RTGS", PortalMode.NATIVE) { Screen.Ifsc },
                     HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools },
                     HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम व अपडेट", PortalMode.LOCAL) { Screen.Settings }
                 )
