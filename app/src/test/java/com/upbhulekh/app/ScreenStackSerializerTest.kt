@@ -24,6 +24,8 @@ class ScreenStackSerializerTest {
             Screen.Registry(district = district),
             Screen.Web(title = "CBSE", url = "https://www.cbse.gov.in/", jsAfterLoad = "void(0);"),
             Screen.Jansunwai,
+            Screen.Ecourts,
+            Screen.Ncert,
             Screen.Settings
         )
 

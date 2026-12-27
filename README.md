@@ -44,13 +44,15 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 ### 3. सरकारी पोर्टल (17)
 - **जनसुनवाई / IGRS** (`Native`) — Complaint tracker (`jansunwai.up.nic.in`, `Sectigo Root R46` strict TLS).
 - **UP पुलिस जनहित सेवाएं** (`Hybrid`) — 1-tap dial helplines (`112`, `1090`, `1930`, `1076`, `181`, `1098`, `108`) + in-app WebView links (`uppolice.gov.in`, `e-FIR`, `View FIR`, `Character`, `Tenant/PG`, `Employee`).
-- **eCourts ज़िला न्यायालय** (`Web`) — In-app District Court case status (`services.ecourts.gov.in/ecourtindia_v6/`).
-- **In-App WebView Portals** (`Web`): आय/जाति/निवास (eDistrict), राजस्व अधिकारी संपर्क, eDistrict/eSathi UP, PM-Kisan, UP राशन कार्ड (FCS), eGramSwaraj, परिवार आईडी, UP छात्रवृत्ति, UP पेंशन (SSPY), UP रोजगार संगम, UP बिजली बिल (UPPCL), वोटर पोर्टल (ECI), जनसुनवाई (वेब), UP भूलेख (ऑफिशियल वेब).
+- **eCourts ज़िला न्यायालय** (`Hybrid`) — 16-char CNR search (`services.ecourts.gov.in/ecourtindia_v6/`, rotating `app_token`, `SERVICES_SESSID` cookie jar, Securimage captcha, `@raw/isrg_root_yr` TLS anchor) + 1-tap `WebScreen` fallback.
+- **राजस्व अधिकारी संपर्क** (`Native`) — Live S3WaaS WordPress directory parser (`*.nic.in`) with offline cache, search filter, 1-tap Call/Email, and `WebScreen` fallback.
+- **आय/जाति/निवास (Status)** (`Web`) — SRN vs Certificate Number guide, 8 standard Hindi application stages, Janhit Guarantee Act 2011 SLA (20/30 days), helpline `0522-2304706`, and `WebScreen` status launcher.
+- **In-App WebView Portals** (`Web`): eDistrict/eSathi UP, PM-Kisan, UP राशन कार्ड (FCS), eGramSwaraj, परिवार आईडी, UP छात्रवृत्ति, UP पेंशन (SSPY), UP रोजगार संगम, UP बिजली बिल (UPPCL), वोटर पोर्टल (ECI), जनसुनवाई (वेब), UP भूलेख (ऑफिशियल वेब).
 
 ### 4. शिक्षा व नौकरी (17 — 100% Official Govt Portals)
 - **UP भर्ती व परीक्षा बोर्ड (6):** `UPPRPB`, `UPSSSC`, `UPPSC`, `JEECUP`, `UPMSP`, `Sewayojan`.
 - **केंद्रीय भर्ती व परीक्षा (6):** `SSC`, `UPSC`, `RRB Apply`, `NTA`, `IBPS`, `NCS (National Career Service)`.
-- **स्कूल, छात्रवृत्ति व पढ़ाई (5):** `CBSE`, `UP Scholarship`, `NSP (National Scholarship)`, `NCERT`, `DIKSHA`.
+- **स्कूल, छात्रवृत्ति व पढ़ाई (5):** `CBSE`, `UP Scholarship`, `NSP (National Scholarship)`, `NCERT किताबें` (`Native` direct chapter PDFs from `ncert.nic.in`), `DIKSHA`.
 
 ### 5. रिज़ल्ट व यूनिवर्सिटी (42 — 100% Official Portals)
 - **प्रमुख रिज़ल्ट व मार्कशीट (5):** `upresults.nic.in`, `results.digilocker.gov.in`, `boardresults.education.gov.in`, `results.cbse.nic.in`, `employmentnews.gov.in`.
@@ -129,11 +131,15 @@ app/src/main/java/com/upbhulekh/app/
 │   ├── AreaConverter.kt       # Pure hectare <-> sq.m / acre / bigha / sq.ft converter
 │   ├── BhulekhApi.kt          # Real-time Khatauni API + offline disk cache
 │   ├── CitizenApis.kt         # Open-Meteo Weather, India Post PIN & Bank IFSC APIs
+│   ├── EcourtsApi.kt          # Hybrid eCourts CNR status (rotating app_token + captcha)
+│   ├── EdistrictStatusHelper.kt # 8-stage Hindi status labels, SLA & helpline metadata
 │   ├── HindiMatcher.kt        # Roman <-> Devanagari fuzzy matcher
 │   ├── IgrsApi.kt             # Registry index & Circle Rate API
 │   ├── JansunwaiApi.kt        # Native Jansunwai / IGRS tracker
 │   ├── MandiApi.kt            # Agmarknet daily mandi prices (data.gov.in)
 │   ├── NakshaApi.kt           # Bhu-Naksha cadastral map API
+│   ├── NcertApi.kt            # Live NCERT textbook.php catalog & direct PDF URLs
+│   ├── OfficerDirectoryApi.kt # Native S3WaaS UP district contact directory + cache
 │   ├── SharedHttp.kt          # Shared OkHttpClient connection/thread pool
 │   ├── VaadApi.kt             # Revenue court (RCCMS/Vaad) API
 │   └── VarasatApi.kt          # Captcha-free Varasat JSON API
@@ -155,6 +161,8 @@ app/src/main/java/com/upbhulekh/app/
     ├── PostalPinScreen.kt     # India Post PIN / post office lookup screen
     ├── IfscScreen.kt          # Bank IFSC lookup screen
     ├── UpPoliceScreen.kt      # UP Police helplines & CCTNS portal hub
+    ├── EcourtsScreen.kt       # Hybrid eCourts CNR search UI + WebScreen fallback
+    ├── NcertScreen.kt         # Native NCERT Class/Subject/Book PDF browser
     ├── Jansunwai.kt           # Native Jansunwai tracker UI
     ├── Varasat.kt             # Native Varasat status UI
     ├── Registry.kt            # Registry lookup UI
