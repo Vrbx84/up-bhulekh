@@ -11,7 +11,7 @@
 
 Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, Vaad, Varasat, Jansunwai/IGRS, Mandi Rate, Kisan Weather, Registry, Circle Rate, PIN Code, Bank IFSC, UP Police & eCourts** — ek hi clean **Liquid Glass** Android app ke andar.
 
-An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **4 Category Folder Tabs** with **`Native` / `Hybrid` / `Web` / `Offline`** badges, preserved scroll/tab state, and **Global Bilingual Pop-up Search** (Hindi ↔ English).
+An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **6 Category Folder Tabs** (perfect 3×2 grid) with **`Native` / `Hybrid` / `Web` / `Offline`** badges, preserved scroll/tab state, step-by-step in-app WebView navigation, and **Global Bilingual Pop-up Search** (Hindi ↔ English).
 
 > **Windows Desktop Companion:** [Vrbx84/up-info-hub-windows](https://github.com/Vrbx84/up-info-hub-windows)
 
@@ -25,7 +25,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 ---
 
-## Features (4 Category Folder Tabs)
+## Features (6 Category Folder Tabs)
 
 ### 1. भूमि रिकॉर्ड (13)
 - **खतौनी / खसरा देखें** (`Native`) — Real-time `upbhulekh.gov.in` lookup (District → Tehsil → Village, Gata / Khata / Name / Full Village list), opened-owner ticks ✓, offline disk cache (`2h fresh / 30d stale`), UTF-8 BOM CSV export, and **2 Hindi PDF formats** (Combined Owner PDF & Official Landscape ROR PDF).
@@ -47,7 +47,18 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **eCourts ज़िला न्यायालय** (`Web`) — In-app District Court case status (`services.ecourts.gov.in/ecourtindia_v6/`).
 - **In-App WebView Portals** (`Web`): आय/जाति/निवास (eDistrict), राजस्व अधिकारी संपर्क, eDistrict/eSathi UP, PM-Kisan, UP राशन कार्ड (FCS), eGramSwaraj, परिवार आईडी, UP छात्रवृत्ति, UP पेंशन (SSPY), UP रोजगार संगम, UP बिजली बिल (UPPCL), वोटर पोर्टल (ECI), जनसुनवाई (वेब), UP भूलेख (ऑफिशियल वेब).
 
-### 4. टूल्स व सेटिंग (4)
+### 4. शिक्षा व नौकरी (17 — 100% Official Govt Portals)
+- **UP भर्ती व परीक्षा बोर्ड (6):** `UPPRPB`, `UPSSSC`, `UPPSC`, `JEECUP`, `UPMSP`, `Sewayojan`.
+- **केंद्रीय भर्ती व परीक्षा (6):** `SSC`, `UPSC`, `RRB Apply`, `NTA`, `IBPS`, `NCS (National Career Service)`.
+- **स्कूल, छात्रवृत्ति व पढ़ाई (5):** `CBSE`, `UP Scholarship`, `NSP (National Scholarship)`, `NCERT`, `DIKSHA`.
+
+### 5. रिज़ल्ट व यूनिवर्सिटी (42 — 100% Official Portals)
+- **प्रमुख रिज़ल्ट व मार्कशीट (5):** `upresults.nic.in`, `results.digilocker.gov.in`, `boardresults.education.gov.in`, `results.cbse.nic.in`, `employmentnews.gov.in`.
+- **UP सरकारी यूनिवर्सिटी (7):** `PRSU प्रयागराज`, `AKTU`, `लखनऊ Univ`, `CSJMU कानपुर`, `VBSPU जौनपुर`, `MGKVP वाराणसी`, `DDUGU गोरखपुर`.
+- **केंद्रीय यूनिवर्सिटी (6):** `इलाहाबाद यूनिवर्सिटी (रिज़ल्ट)`, `BHU`, `AMU`, `DU`, `JNU`, `IGNOU`.
+- **ऑल-इंडिया राज्य बोर्ड रिज़ल्ट (24):** `CISCE (ICSE/ISC)` + Bihar, Uttarakhand, MP, Rajasthan, Chhattisgarh, Haryana, Jharkhand, Punjab, HP, J&K, Maharashtra, Gujarat, Goa, West Bengal (10/12), Odisha (10/12), Assam, AP, Telangana, Karnataka, Kerala, Tamil Nadu.
+
+### 6. टूल्स व सेटिंग (4)
 - **डाकघर / PIN कोड खोज** (`Native`) — `api.postalpincode.in` lookup by 6-digit PIN or post office name (Block, District, Division).
 - **बैंक IFSC खोज** (`Native`) — `ifsc.razorpay.com` lookup (Bank, Branch, Address, MICR, Contact, `UPI`/`IMPS`/`NEFT`/`RTGS`).
 - **क्षेत्रफल कैलकुलेटर** (`Offline`) — Hectare ↔ Sq. meter / Acre / Bigha / Sq. ft.
@@ -57,7 +68,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **Global Bilingual Pop-up Search** — Plain **`नाम खोजें`** bar, blank District/Tehsil/Village defaults, Roman↔Devanagari fuzzy matching (`HindiMatcher`), inline full ROR, land summary, pre-filled `नक्शा`/`वाद`/`रजिस्ट्री`, CSV, and PDF.
 - **Scroll & Tab Persistence** — Returning from any screen keeps your exact active tab and scroll position.
 - **Mode Badges** — Every card clearly shows **`Native`**, **`Hybrid`**, **`Web`**, or **`Offline`**.
-- **In-App WebView Print/PDF** — Android `PrintManager` button directly in the embedded browser bar.
+- **In-App WebView Browser (`WebScreen`)** — Step-by-step **Back (`←`) / Forward (`→`) / Reload (`↻`) / Print PDF / Close (`✕`)** toolbar + Android hardware/gesture Back button properly steps back one page at a time before closing!
 
 ---
 

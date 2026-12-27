@@ -1852,6 +1852,30 @@ private fun RecordCard(
 private fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
+    var pageTitle by remember(title) { mutableStateOf(title) }
+
+    fun syncNavState(wv: WebView?) {
+        canGoBack = wv?.canGoBack() == true
+        canGoForward = wv?.canGoForward() == true
+    }
+
+    fun stepBack() {
+        val wv = webViewRef
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
+            syncNavState(wv)
+        } else {
+            onBack()
+        }
+    }
+
+    // Intercept hardware & gesture Back so browser steps back one page at a time
+    BackHandler(enabled = true) {
+        stepBack()
+    }
+
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -1863,28 +1887,61 @@ private fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, o
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 GlassBannerSurface(
-                    modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 4.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                        Text("←", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    IconButton(onClick = { stepBack() }, modifier = Modifier.size(34.dp)) {
+                        Text("←", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    }
+                    IconButton(
+                        onClick = {
+                            val wv = webViewRef
+                            if (wv != null && wv.canGoForward()) {
+                                wv.goForward()
+                                syncNavState(wv)
+                            }
+                        },
+                        enabled = canGoForward,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text(
+                            "→",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (canGoForward) g.bannerContent else g.bannerContent.copy(alpha = 0.35f)
+                        )
                     }
                     Text(
-                        text = title,
-                        fontSize = 15.sp,
+                        text = pageTitle,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = g.bannerContent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                     )
-                    TextButton(onClick = {
-                        val wv = webViewRef ?: return@TextButton
-                        val pm = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                        val adapter = wv.createPrintDocumentAdapter(title)
-                        pm.print(title, adapter, PrintAttributes.Builder().build())
-                    }) {
-                        Text("PDF/प्रिंट", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    IconButton(
+                        onClick = { webViewRef?.reload() },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text("↻", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    }
+                    TextButton(
+                        onClick = {
+                            val wv = webViewRef ?: return@TextButton
+                            val pm = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+                            val adapter = wv.createPrintDocumentAdapter(title)
+                            pm.print(title, adapter, PrintAttributes.Builder().build())
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)
+                    ) {
+                        Text("PDF", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
+                    }
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text("✕", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
                 }
             }
@@ -1899,8 +1956,39 @@ private fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, o
                     settings.domStorageEnabled = true
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
                     webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest
+                        ): Boolean {
+                            val u = request.url.toString()
+                            if (u.startsWith("http://") || u.startsWith("https://")) {
+                                return false
+                            }
+                            return try {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                                true
+                            } catch (_: Exception) {
+                                true
+                            }
+                        }
+
+                        override fun onPageStarted(view: WebView, loadedUrl: String, favicon: android.graphics.Bitmap?) {
+                            syncNavState(view)
+                        }
+
+                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                            syncNavState(view)
+                        }
+
                         override fun onPageFinished(view: WebView, loadedUrl: String) {
+                            syncNavState(view)
+                            val t = view.title?.trim()
+                            if (!t.isNullOrEmpty() && !t.startsWith("http")) {
+                                pageTitle = t
+                            }
                             if (jsAfterLoad != null) view.evaluateJavascript(jsAfterLoad, null)
                         }
                     }
