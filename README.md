@@ -17,9 +17,9 @@ An unofficial Android app for Uttar Pradesh land records: real-time khatauni (re
 
 ## Screenshots
 
-| Home | District / Tehsil / Village Picker | Khatedaar List & PDF |
-|:---:|:---:|:---:|
-| <img src="assets/screenshot-home.jpg" width="220" alt="Home screen - Bhulekh Unofficial" /> | <img src="assets/screenshot-picker.jpg" width="220" alt="Khatauni district tehsil village picker" /> | <img src="assets/screenshot-list.jpg" width="220" alt="Khatedaar list with PDF download" /> |
+| Home — भूमि रिकॉर्ड | Home — सरकारी पोर्टल | Global Search Popup | Picker | Khatedaar List & PDF |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="assets/screenshot-home.jpg" width="180" alt="UP Info Hub Home - Land Records" /> | <img src="assets/screenshot-portals.jpg" width="180" alt="UP Info Hub Home - Govt Portals" /> | <img src="assets/screenshot-search-popup.png" width="180" alt="UP Info Hub Global Search Popup" /> | <img src="assets/screenshot-picker.jpg" width="180" alt="Khatauni district tehsil village picker" /> | <img src="assets/screenshot-list.jpg" width="180" alt="Khatedaar list with PDF download" /> |
 
 ---
 
