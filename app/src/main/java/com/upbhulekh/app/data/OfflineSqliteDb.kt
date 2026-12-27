@@ -114,15 +114,11 @@ object OfflineDbHelpers {
  */
 object OfflineSqliteDb {
     private const val DB_VERSION_TAG = "v1"
-    private const val IFSC_ASSET = "offline_db/ifsc_in.db.gz"
     private const val PIN_ASSET = "offline_db/pin_in.db.gz"
-    private const val IFSC_FILE = "ifsc_in_$DB_VERSION_TAG.db"
     private const val PIN_FILE = "pin_in_$DB_VERSION_TAG.db"
 
-    private val ifscMutex = Mutex()
     private val pinMutex = Mutex()
 
-    @Volatile private var ifscDb: SQLiteDatabase? = null
     @Volatile private var pinDb: SQLiteDatabase? = null
 
     private fun targetDir(context: Context): File =
@@ -157,17 +153,6 @@ object OfflineSqliteDb {
         return outFile
     }
 
-    private suspend fun openIfscDb(context: Context): SQLiteDatabase = withContext(Dispatchers.IO) {
-        ifscDb?.takeIf { it.isOpen }?.let { return@withContext it }
-        ifscMutex.withLock {
-            ifscDb?.takeIf { it.isOpen }?.let { return@withLock it }
-            val file = unpackAssetIfNeeded(context.applicationContext, IFSC_ASSET, IFSC_FILE)
-            val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
-            ifscDb = db
-            db
-        }
-    }
-
     private suspend fun openPinDb(context: Context): SQLiteDatabase = withContext(Dispatchers.IO) {
         pinDb?.takeIf { it.isOpen }?.let { return@withContext it }
         pinMutex.withLock {
@@ -177,33 +162,6 @@ object OfflineSqliteDb {
             pinDb = db
             db
         }
-    }
-
-    private fun readIfscCursor(db: SQLiteDatabase, sql: String, args: Array<String>): List<IfscInfo> {
-        val out = mutableListOf<IfscInfo>()
-        db.rawQuery(sql, args).use { c ->
-            while (c.moveToNext()) {
-                val flags = OfflineDbHelpers.decodeIfscFlags(c.getInt(9))
-                out.add(
-                    IfscInfo(
-                        ifsc = c.getString(0),
-                        bank = c.getString(1),
-                        branch = c.getString(2),
-                        address = c.getString(3),
-                        city = c.getString(4),
-                        district = c.getString(5),
-                        state = c.getString(6),
-                        micr = c.getString(7),
-                        contact = c.getString(8),
-                        upi = flags[0],
-                        imps = flags[1],
-                        neft = flags[2],
-                        rtgs = flags[3]
-                    )
-                )
-            }
-        }
-        return out
     }
 
     private fun readPinCursor(db: SQLiteDatabase, sql: String, args: Array<String>): List<PostOfficeItem> {
@@ -225,59 +183,6 @@ object OfflineSqliteDb {
             }
         }
         return out
-    }
-
-    suspend fun lookupIfsc(context: Context, code: String): IfscInfo? = withContext(Dispatchers.IO) {
-        val clean = code.trim().uppercase()
-        if (clean.length != 11) return@withContext null
-        val db = openIfscDb(context)
-        readIfscCursor(
-            db,
-            "SELECT ifsc, bank, branch, address, city, district, state, micr, contact, flags " +
-                "FROM ifsc_branches WHERE ifsc = ? LIMIT 1",
-            arrayOf(clean)
-        ).firstOrNull()
-    }
-
-    suspend fun searchIfsc(
-        context: Context,
-        query: String,
-        upOnly: Boolean = false,
-        limit: Int = 60
-    ): List<IfscInfo> = withContext(Dispatchers.IO) {
-        val clean = query.trim()
-        if (clean.length < 2) return@withContext emptyList()
-        val db = openIfscDb(context)
-        if (clean.length == 11 && clean.none { it.isWhitespace() }) {
-            val exact = lookupIfsc(context, clean)
-            if (exact != null) return@withContext listOf(exact)
-        }
-        val stateFilter = if (upOnly) " AND upper(b.state) = 'UTTAR PRADESH' " else ""
-        val ftsQuery = OfflineDbHelpers.buildFtsPrefixQuery(clean)
-        if (ftsQuery.isNotEmpty()) {
-            try {
-                return@withContext readIfscCursor(
-                    db,
-                    "SELECT b.ifsc, b.bank, b.branch, b.address, b.city, b.district, b.state, b.micr, b.contact, b.flags " +
-                        "FROM ifsc_fts JOIN ifsc_branches b ON b.id = ifsc_fts.rowid " +
-                        "WHERE ifsc_fts MATCH ?$stateFilter " +
-                        "ORDER BY CASE WHEN upper(b.state) = 'UTTAR PRADESH' THEN 0 ELSE 1 END, b.bank, b.branch " +
-                        "LIMIT ?",
-                    arrayOf(ftsQuery, limit.toString())
-                )
-            } catch (_: SQLiteException) {
-                // Fall back to LIKE below on legacy OEM SQLite builds without FTS5
-            }
-        }
-        val like = "%${clean.uppercase()}%"
-        val stateCond = if (upOnly) " AND upper(state) = 'UTTAR PRADESH' " else ""
-        readIfscCursor(
-            db,
-            "SELECT ifsc, bank, branch, address, city, district, state, micr, contact, flags " +
-                "FROM ifsc_branches WHERE (upper(ifsc) LIKE ? OR upper(bank) LIKE ? OR upper(branch) LIKE ? OR upper(city) LIKE ? OR upper(district) LIKE ?)$stateCond " +
-                "ORDER BY CASE WHEN upper(state) = 'UTTAR PRADESH' THEN 0 ELSE 1 END, bank, branch LIMIT ?",
-            arrayOf(like, like, like, like, like, limit.toString())
-        )
     }
 
     suspend fun searchPincode(
@@ -326,9 +231,6 @@ object OfflineSqliteDb {
             arrayOf(like, like, like, like, like, limit.toString())
         )
     }
-
-    fun isIfscUnpacked(context: Context): Boolean =
-        File(targetDir(context), IFSC_FILE).let { it.exists() && it.length() > 100_000L }
 
     fun isPinUnpacked(context: Context): Boolean =
         File(targetDir(context), PIN_FILE).let { it.exists() && it.length() > 100_000L }

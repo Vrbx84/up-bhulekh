@@ -82,8 +82,8 @@ dependencies {
 
     // Offline Document Scanner (zero CAMERA permission — Play Services UI)
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
-    // Bundled on-device Devanagari + Latin OCR (100% offline)
-    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Unbundled Play Services Devanagari + Latin OCR (keeps APK slim; model downloaded by GMS)
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
     // Lightweight Lottie vector animations
     implementation("com.airbnb.android:lottie-compose:6.4.1")
 

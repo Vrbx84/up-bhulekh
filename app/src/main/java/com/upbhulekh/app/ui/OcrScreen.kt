@@ -112,7 +112,7 @@ fun OcrScreen(
         if (uris.isEmpty()) return
         processing = true
         errorMsg = null
-        statusMsg = "फ़ोटो से हिंदी/अंग्रेज़ी टेक्स्ट पढ़ा जा रहा है (100% ऑफ़लाइन)..."
+        statusMsg = "फ़ोटो से हिंदी/अंग्रेज़ी टेक्स्ट पढ़ा जा रहा है (Play Services OCR)..."
         val recognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
         val sb = StringBuilder()
 
@@ -227,10 +227,10 @@ fun OcrScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("गैलरी से फ़ोटो चुनें (100% ऑफ़लाइन OCR)")
+                        Text("गैलरी से फ़ोटो चुनें (Play Services OCR)")
                     }
                     Text(
-                        "गोपनीयता: इस ऐप में CAMERA या Storage अनुमति नहीं है। Google Play Services सुरक्षित रूप से स्कैन करता है और OCR आपके फ़ोन पर ही चलता है।",
+                        "गोपनीयता: इस ऐप में CAMERA या Storage अनुमति नहीं है। Google Play Services सुरक्षित रूप से स्कैन व OCR मॉडल प्रबंधित करता है।",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
