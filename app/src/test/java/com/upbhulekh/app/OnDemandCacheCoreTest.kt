@@ -62,9 +62,12 @@ class OnDemandCacheCoreTest {
         var now = 10_000L
         val cacheDir = tempFolder.newFolder("api_cache")
         val payload = "X".repeat(300)
-        val core = OnDemandCacheCore(cacheDir, maxBytes = 700L, clock = { now })
+        // Compute exact wrapped entry size so the cap holds 2 entries and evicts 1 on the 3rd
+        val probe = OnDemandCacheCore(cacheDir, maxBytes = 10_000L, clock = { now })
+        assertTrue(probe.put("mandi", "first", payload))
+        val singleSize = probe.stats().totalBytes
+        val core = OnDemandCacheCore(cacheDir, maxBytes = singleSize * 2L + 20L, clock = { now })
 
-        assertTrue(core.put("mandi", "first", payload))
         now += 1000L
         assertTrue(core.put("mandi", "second", payload))
         // Touch "first" so "second" becomes oldest by lastModified
@@ -103,7 +106,7 @@ class OnDemandCacheCoreTest {
         assertEquals("2.0 KB", OnDemandCacheCore.formatSizeHi(2048L))
         assertEquals("1.5 MB", OnDemandCacheCore.formatSizeHi((1.5 * 1024 * 1024).toLong()))
 
-        val now = 10_000_000L
+        val now = 1_000_000_000L
         assertEquals("अभी", OnDemandCacheCore.formatTimeAgoHi(now - 20_000L, now))
         assertEquals("5 मिनट पहले", OnDemandCacheCore.formatTimeAgoHi(now - 300_000L, now))
         assertEquals("2 घंटे पहले", OnDemandCacheCore.formatTimeAgoHi(now - 7_200_000L, now))
