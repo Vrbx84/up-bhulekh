@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.upbhulekh.app.data.GpsLandHelper
 import com.upbhulekh.app.ui.theme.GlassCard
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -88,18 +90,18 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var village by remember { mutableStateOf("") }
-    var khata by remember { mutableStateOf("") }
-    var gata by remember { mutableStateOf("") }
-    var area by remember { mutableStateOf("") }
-    var owner by remember { mutableStateOf("") }
+    var village by rememberSaveable { mutableStateOf("") }
+    var khata by rememberSaveable { mutableStateOf("") }
+    var gata by rememberSaveable { mutableStateOf("") }
+    var area by rememberSaveable { mutableStateOf("") }
+    var owner by rememberSaveable { mutableStateOf("") }
 
     var locationState by remember { mutableStateOf<Location?>(null) }
     var addressText by remember { mutableStateOf<String?>(null) }
     var fetchingLoc by remember { mutableStateOf(false) }
     var processingPhoto by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
-    var pendingPhotoFile by remember { mutableStateOf<File?>(null) }
+    var pendingPhotoPath by rememberSaveable { mutableStateOf<String?>(null) }
     var savedPhotos by remember { mutableStateOf(listGpsPhotos(context)) }
     var previewFile by remember { mutableStateOf<File?>(null) }
 
@@ -142,8 +144,8 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { success ->
-        val rawFile = pendingPhotoFile
-        pendingPhotoFile = null
+        val rawFile = pendingPhotoPath?.let { File(it) }
+        pendingPhotoPath = null
         if (!success || rawFile == null || !rawFile.exists() || rawFile.length() == 0L) {
             runCatching { rawFile?.delete() }
             statusMsg = "फ़ोटो कैप्चर रद्द हुआ।"
@@ -187,11 +189,11 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
             statusMsg = "कैमरा शुरू नहीं हो सका: ${e.message}"
             return
         }
-        pendingPhotoFile = tmpFile
+        pendingPhotoPath = tmpFile.absolutePath
         try {
             cameraLauncher.launch(uri)
         } catch (_: Exception) {
-            pendingPhotoFile = null
+            pendingPhotoPath = null
             runCatching { tmpFile.delete() }
             statusMsg = "इस डिवाइस पर कैमरा ऐप उपलब्ध नहीं है।"
         }
@@ -472,6 +474,15 @@ private suspend fun reverseGeocode(context: Context, lat: Double, lon: Double): 
     }
 }
 
+internal fun computeInSampleSize(width: Int, height: Int, maxEdge: Int = 2048): Int {
+    var sample = 1
+    val largest = maxOf(width, height)
+    while (largest / sample > maxEdge) {
+        sample *= 2
+    }
+    return sample
+}
+
 private fun stampAndSavePhoto(
     context: Context,
     sourceFile: File,
@@ -483,27 +494,56 @@ private fun stampAndSavePhoto(
     location: Location?,
     address: String?
 ): File? {
+    var raw: Bitmap? = null
+    var rotated: Bitmap? = null
+    var scaled: Bitmap? = null
+    var working: Bitmap? = null
     return try {
-        val raw = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return null
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(sourceFile.absolutePath, boundsOpts)
+        if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+        val sampleSize = computeInSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, 2048)
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val rawBmp = BitmapFactory.decodeFile(sourceFile.absolutePath, decodeOpts) ?: return null
+        raw = rawBmp
+
         val exifIn = runCatching { ExifInterface(sourceFile.absolutePath) }.getOrNull()
         val orientation = exifIn?.getAttributeInt(
             ExifInterface.TAG_ORIENTATION,
             ExifInterface.ORIENTATION_NORMAL
         ) ?: ExifInterface.ORIENTATION_NORMAL
-        val rotated = rotateBitmap(raw, orientation)
-        if (rotated !== raw) raw.recycle()
+        val rot = rotateBitmap(rawBmp, orientation)
+        rotated = rot
+        if (rot !== rawBmp) {
+            rawBmp.recycle()
+            raw = null
+        }
 
         val maxDim = 1600f
-        val scale = minOf(1f, maxDim / maxOf(rotated.width, rotated.height).toFloat())
-        val targetW = (rotated.width * scale).toInt().coerceAtLeast(1)
-        val targetH = (rotated.height * scale).toInt().coerceAtLeast(1)
-        val working = Bitmap.createScaledBitmap(rotated, targetW, targetH, true).copy(Bitmap.Config.ARGB_8888, true)
-        if (working !== rotated) rotated.recycle()
+        val scale = minOf(1f, maxDim / maxOf(rot.width, rot.height).toFloat())
+        val targetW = (rot.width * scale).toInt().coerceAtLeast(1)
+        val targetH = (rot.height * scale).toInt().coerceAtLeast(1)
+        val scl = if (maxOf(rot.width, rot.height) > maxDim.toInt()) {
+            Bitmap.createScaledBitmap(rot, targetW, targetH, true)
+        } else {
+            rot
+        }
+        scaled = scl
+        val wrk = scl.copy(Bitmap.Config.ARGB_8888, true) ?: return null
+        working = wrk
+        if (scl !== rot && scl !== wrk) {
+            scl.recycle()
+            scaled = null
+        }
+        if (rot !== wrk) {
+            rot.recycle()
+            rotated = null
+        }
 
-        val canvas = Canvas(working)
-        val pad = (working.width * 0.03f).coerceAtLeast(16f)
-        val titleSize = (working.width * 0.032f).coerceIn(22f, 44f)
-        val bodySize = (working.width * 0.025f).coerceIn(17f, 34f)
+        val canvas = Canvas(wrk)
+        val pad = (wrk.width * 0.03f).coerceAtLeast(16f)
+        val titleSize = (wrk.width * 0.032f).coerceIn(22f, 44f)
+        val bodySize = (wrk.width * 0.025f).coerceIn(17f, 34f)
         val lineGap = bodySize * 1.38f
 
         val nowText = SimpleDateFormat("dd-MM-yyyy hh:mm a", Locale.US).format(Date())
@@ -528,8 +568,8 @@ private fun stampAndSavePhoto(
         }
 
         val cardHeight = pad * 2f + titleSize * 1.35f + lines.size * lineGap
-        val cardTop = (working.height - cardHeight - pad).coerceAtLeast(pad)
-        val rect = RectF(pad, cardTop, working.width - pad, working.height - pad)
+        val cardTop = (wrk.height - cardHeight - pad).coerceAtLeast(pad)
+        val rect = RectF(pad, cardTop, wrk.width - pad, wrk.height - pad)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(190, 12, 16, 22)
@@ -565,9 +605,10 @@ private fun stampAndSavePhoto(
         val outName = "GPS_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
         val outFile = File(gpsPhotosDir(context), outName)
         FileOutputStream(outFile).use { out ->
-            working.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            wrk.compress(Bitmap.CompressFormat.JPEG, 90, out)
         }
-        working.recycle()
+        wrk.recycle()
+        working = null
 
         // Write EXIF GPS metadata tags
         runCatching {
@@ -585,8 +626,17 @@ private fun stampAndSavePhoto(
             exifOut.saveAttributes()
         }
         outFile
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: OutOfMemoryError) {
+        null
     } catch (_: Exception) {
         null
+    } finally {
+        working?.let { if (!it.isRecycled) it.recycle() }
+        scaled?.let { if (!it.isRecycled) it.recycle() }
+        rotated?.let { if (!it.isRecycled) it.recycle() }
+        raw?.let { if (!it.isRecycled) it.recycle() }
     }
 }
 

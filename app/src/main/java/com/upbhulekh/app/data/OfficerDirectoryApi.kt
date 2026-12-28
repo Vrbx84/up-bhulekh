@@ -240,11 +240,19 @@ object OfficerDirectoryApi {
                 .put("officers", arr)
             val serialized = obj.toString()
             OnDemandCache.put("officers", "officers:${result.districtSlug.lowercase()}", serialized, context)
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(result.districtSlug, serialized).apply()
         } catch (_: Exception) {
             // Best-effort offline cache
         }
+    }
+
+    /** Clears only legacy `officer_dir_cache` SharedPreferences entries. */
+    fun clearCache(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val count = prefs.all.size
+        if (count > 0) {
+            prefs.edit().clear().apply()
+        }
+        return count
     }
 
     fun loadCache(context: Context, slug: String): OfficerDirectoryResult? {

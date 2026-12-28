@@ -61,11 +61,36 @@ object EdistrictStatusHelper {
     fun normalizeSrn(input: String): String =
         input.trim().replace(Regex("\\s+"), "")
 
+    private const val RECENT_SRNS_KEY = "edistrict_recent_srns"
+    private const val MAX_RECENT_SRNS = 5
+
+    internal fun appendRecentSrn(
+        existing: List<String>,
+        newSrn: String,
+        maxItems: Int = MAX_RECENT_SRNS
+    ): List<String> {
+        val clean = normalizeSrn(newSrn)
+        if (clean.length < 4) return existing.take(maxItems)
+        return (listOf(clean) + existing.filterNot { it == clean }).take(maxItems)
+    }
+
     /** Persists last-checked SRN metadata in OnDemandCache (never fabricates status HTML). */
     fun recordViewedSrn(srn: String) {
         val clean = normalizeSrn(srn)
         if (clean.length < 4) return
         OnDemandCache.put("edistrict", "edistrict_srn:$clean", clean)
+        val updated = appendRecentSrn(recentSrns(), clean)
+        OnDemandCache.put("edistrict", RECENT_SRNS_KEY, updated.joinToString("\n"))
+    }
+
+    fun recentSrns(): List<String> {
+        val raw = OnDemandCache.get(RECENT_SRNS_KEY)?.payload ?: return emptyList()
+        return raw.lineSequence()
+            .map { normalizeSrn(it) }
+            .filter { it.length >= 4 }
+            .distinct()
+            .take(MAX_RECENT_SRNS)
+            .toList()
     }
 
     fun lastViewedSrn(srn: String): CachedEntry? {

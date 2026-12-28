@@ -180,10 +180,22 @@ object EcourtsApi {
                 .ifBlank { json.optString("historytable") }
             val result = parseCaseHtml(html)
             if (!result.notFound && result.fullText.isNotBlank()) {
-                OnDemandCache.put("ecourts", "ecourts_cnr:$cnr", html)
+                cnrCacheKey(cnr)?.let { OnDemandCache.put("ecourts", it, html) }
             }
             result to freshCap
         }
+    }
+
+    internal fun cnrCacheKey(rawCnr: String): String? {
+        val cnr = normalizeCnr(rawCnr)
+        return if (cnr.length == 16) "ecourts_cnr:$cnr" else null
+    }
+
+    fun loadCachedByCnr(rawCnr: String): Pair<EcourtsCaseResult, Long>? {
+        val key = cnrCacheKey(rawCnr) ?: return null
+        val entry = OnDemandCache.get(key) ?: return null
+        val parsed = parseCaseHtml(entry.payload)
+        return if (parsed.notFound || parsed.fullText.isBlank()) null else (parsed to entry.savedAtMs)
     }
 
     internal fun extractAppToken(html: String): String =

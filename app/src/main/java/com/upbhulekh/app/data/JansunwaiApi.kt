@@ -147,10 +147,27 @@ object JansunwaiApi {
             val html = getText(detailUrl)
             val parsed = parseComplaintHtml(html)
             if (parsed.pairs.isNotEmpty() || parsed.fullText.isNotBlank()) {
-                OnDemandCache.put("jansunwai", "jansunwai:$cleanCode:$cleanMob", html)
+                complaintCacheKey(cleanCode, cleanMob)?.let {
+                    OnDemandCache.put("jansunwai", it, html)
+                }
             }
             return parsed
         }
+    }
+
+    internal fun complaintCacheKey(complaintCode: String, mobile: String): String? {
+        val cleanCode = complaintCode.trim()
+        val cleanMob = mobile.trim()
+        if (cleanCode.isEmpty() || !cleanCode.all { it.isDigit() }) return null
+        if (cleanMob.length != 10 || !cleanMob.all { it.isDigit() }) return null
+        return "jansunwai:$cleanCode:$cleanMob"
+    }
+
+    fun loadCachedComplaint(complaintCode: String, mobile: String): Pair<JansunwaiResult, Long>? {
+        val key = complaintCacheKey(complaintCode, mobile) ?: return null
+        val entry = OnDemandCache.get(key) ?: return null
+        val parsed = parseComplaintHtml(entry.payload)
+        return if (parsed.pairs.isEmpty() && parsed.fullText.isBlank()) null else (parsed to entry.savedAtMs)
     }
 
     fun parseComplaintHtml(html: String): JansunwaiResult {

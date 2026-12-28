@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.AppStore
 import com.upbhulekh.app.data.BackupManager
+import com.upbhulekh.app.data.BhulekhApi
+import com.upbhulekh.app.data.MandiApi
+import com.upbhulekh.app.data.OfficerDirectoryApi
 import com.upbhulekh.app.data.OnDemandCache
 import com.upbhulekh.app.data.OnDemandCacheCore
 import com.upbhulekh.app.data.UpdateInfo
@@ -375,14 +378,18 @@ fun SettingsScreen(
             onDismissRequest = { showClearCacheDialog = false },
             title = { Text("कैश साफ़ करें?") },
             text = {
-                Text("यह केवल `api_cache/` का अस्थायी ऑनलाइन कैश हटाएगा। आपके सेव PDF, पिन ग्राम/खातेदार, मॉनिटर खाते, थीम और GPS फ़ोटो बिल्कुल सुरक्षित रहेंगे।")
+                Text("यह केवल अस्थायी ऑनलाइन कैश (api_cache) हटाएगा। आपके सेव PDF, पिन ग्राम/खातेदार, मॉनिटर खाते, थीम और GPS फ़ोटो बिल्कुल सुरक्षित रहेंगे।")
             },
             confirmButton = {
                 Button(onClick = {
                     val deleted = OnDemandCache.clear(context)
+                    val bhulekhCleared = BhulekhApi.clearCache(context)
+                    val mandiCleared = MandiApi.clearCache(context)
+                    val officersCleared = OfficerDirectoryApi.clearCache(context)
+                    val totalDeleted = deleted + bhulekhCleared + mandiCleared + officersCleared
                     cacheStats = OnDemandCache.stats(context)
                     showClearCacheDialog = false
-                    cacheStatus = "$deleted कैश आइटम साफ़ किए गए।"
+                    cacheStatus = "$totalDeleted कैश आइटम साफ़ किए गए।"
                     Toast.makeText(context, cacheStatus, Toast.LENGTH_SHORT).show()
                 }) {
                     Text("साफ़ करें")

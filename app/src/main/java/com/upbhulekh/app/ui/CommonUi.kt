@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -314,12 +315,26 @@ fun GlassPullToRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    canRefresh: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val state = rememberPullToRefreshState()
-    if (state.isRefreshing) {
-        LaunchedEffect(Unit) {
-            onRefresh()
+    val currentOnRefresh by rememberUpdatedState(onRefresh)
+    val currentIsRefreshing by rememberUpdatedState(isRefreshing)
+    val currentCanRefresh by rememberUpdatedState(canRefresh)
+    LaunchedEffect(state.isRefreshing) {
+        if (state.isRefreshing) {
+            if (!currentCanRefresh) {
+                state.endRefresh()
+                return@LaunchedEffect
+            }
+            currentOnRefresh()
+            // Give async callers a brief moment to flip isRefreshing = true;
+            // if it never flipped (sync refresh / early return), stop spinner.
+            delay(120)
+            if (!currentIsRefreshing) {
+                state.endRefresh()
+            }
         }
     }
     LaunchedEffect(isRefreshing) {
