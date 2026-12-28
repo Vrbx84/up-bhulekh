@@ -219,6 +219,21 @@ app/src/main/java/com/upbhulekh/app/
 
 ---
 
+## Support This Project (UPI)
+
+Agar **UP Info Hub** aapke kaam aata hai, toh aap voluntarily support kar sakte hain:
+
+<p align="center">
+  <img src="assets/upi_support_qr.jpg" width="220" alt="Support UP Info Hub via UPI QR" />
+</p>
+
+<p align="center">
+  <strong>UPI ID:</strong> <code>firoz.fa505-2@okhdfcbank</code><br/>
+  <sub>Scan with Google Pay, PhonePe, Paytm, BHIM, or any UPI app (voluntary support only).</sub>
+</p>
+
+---
+
 ## Licenses & Open-Source Attribution
 
 - **App License:** [MIT License](LICENSE)
