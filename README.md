@@ -6,6 +6,8 @@
 
 [![Build & Release Android APK](https://github.com/Vrbx84/up-info-hub/actions/workflows/build.yml/badge.svg)](https://github.com/Vrbx84/up-info-hub/actions/workflows/build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-info-hub?label=Release)](https://github.com/Vrbx84/up-info-hub/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/Vrbx84/up-info-hub/total?label=Total%20Downloads&color=3DDC84)](https://github.com/Vrbx84/up-info-hub/releases)
+[![Latest Downloads](https://img.shields.io/github/downloads/Vrbx84/up-info-hub/latest/total?label=Latest%20Downloads&color=0EA5E9)](https://github.com/Vrbx84/up-info-hub/releases/latest)
 [![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2035)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
