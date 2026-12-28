@@ -61,13 +61,23 @@ fun WeatherScreen(
     var result by remember { mutableStateOf<WeatherResult?>(null) }
 
     fun loadWeather(d: WeatherDistrict) {
+        val cached = WeatherApi.loadCachedForecast(d)
+        if (cached != null && result?.district?.english != d.english) {
+            result = cached
+        }
         scope.launch {
             loading = true
             error = null
             try {
                 result = WeatherApi.fetchForecast(d)
             } catch (e: Exception) {
-                error = "मौसम लोड नहीं हुआ: ${e.message}"
+                val fallback = WeatherApi.loadCachedForecast(d)
+                if (fallback != null) {
+                    result = fallback
+                    error = "ऑनलाइन अपडेट विफल — सेव किया हुआ मौसम दिखाया जा रहा है।"
+                } else {
+                    error = "मौसम लोड नहीं हुआ: ${e.message}"
+                }
             } finally {
                 loading = false
             }
@@ -85,10 +95,16 @@ fun WeatherScreen(
         containerColor = Color.Transparent,
         topBar = { AppBar("किसान मौसम (7-दिन)", onBack) }
     ) { padding ->
-        LazyColumn(
+        GlassPullToRefreshBox(
+            isRefreshing = loading,
+            onRefresh = { selected?.let { loadWeather(it) } },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+        ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -165,6 +181,9 @@ fun WeatherScreen(
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (res.fromCache && res.savedAtMs > 0L) {
+                                OfflineCachePill(res.savedAtMs)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SpeakButton(
                                     text = ShareSummary.formatWeather(res),
@@ -225,6 +244,7 @@ fun WeatherScreen(
                 }
             }
             item { Spacer(Modifier.height(14.dp)) }
+        }
         }
     }
 

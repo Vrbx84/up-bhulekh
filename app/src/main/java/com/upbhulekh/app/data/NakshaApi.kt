@@ -106,31 +106,50 @@ object NakshaApi {
 
         /** Plain-text plot info (khata, area, owner, ...). */
         suspend fun plotInfo(gisCode: String, plotNo: String): String {
-            prime()
-            val json = JSONObject()
-                .put("gisCode", gisCode)
-                .put("plotNo", plotNo.trim())
-            val text = execute(
-                builder("$BASE/MapInfo/getPlotInfo")
-                    .post(json.toString().toRequestBody(JSON_MEDIA))
-                    .build()
-            )
-            return text.trim()
+            val cleanPlot = plotNo.trim()
+            val cacheKey = "naksha_info:${gisCode}:$cleanPlot"
+            return try {
+                prime()
+                val json = JSONObject()
+                    .put("gisCode", gisCode)
+                    .put("plotNo", cleanPlot)
+                val text = execute(
+                    builder("$BASE/MapInfo/getPlotInfo")
+                        .post(json.toString().toRequestBody(JSON_MEDIA))
+                        .build()
+                ).trim()
+                if (text.isNotBlank()) {
+                    OnDemandCache.put("naksha", cacheKey, text)
+                }
+                text
+            } catch (e: Exception) {
+                OnDemandCache.get(cacheKey)?.payload ?: throw e
+            }
         }
 
         /** Base64 PNG of the plot map, or null if the portal has none. */
         suspend fun plotImageBase64(gisCode: String, plotNo: String): String? {
-            prime()
-            val url = HttpUrl.Builder()
-                .scheme("https").host("upbhunaksha.gov.in")
-                .addPathSegments("bhunakshaserver/api/plots")
-                .addQueryParameter("gisCode", gisCode)
-                .addQueryParameter("plotNo", plotNo.trim())
-                .addQueryParameter("type", "plot")
-                .build()
-            val text = execute(builder(url.toString()).build())
-            val obj = runCatching { JSONObject(text) }.getOrNull() ?: return null
-            return obj.optString("imageBase64").takeIf { it.isNotBlank() }
+            val cleanPlot = plotNo.trim()
+            val cacheKey = "naksha_img:${gisCode}:$cleanPlot"
+            return try {
+                prime()
+                val url = HttpUrl.Builder()
+                    .scheme("https").host("upbhunaksha.gov.in")
+                    .addPathSegments("bhunakshaserver/api/plots")
+                    .addQueryParameter("gisCode", gisCode)
+                    .addQueryParameter("plotNo", cleanPlot)
+                    .addQueryParameter("type", "plot")
+                    .build()
+                val text = execute(builder(url.toString()).build())
+                val obj = runCatching { JSONObject(text) }.getOrNull() ?: return null
+                val b64 = obj.optString("imageBase64").takeIf { it.isNotBlank() }
+                if (b64 != null) {
+                    OnDemandCache.put("naksha", cacheKey, b64)
+                }
+                b64
+            } catch (e: Exception) {
+                OnDemandCache.get(cacheKey)?.payload ?: throw e
+            }
         }
     }
 

@@ -112,23 +112,35 @@ object VarasatApi {
 
     private suspend fun getJsonArray(path: String, caseNo: String): JSONArray =
         withContext(Dispatchers.IO) {
-            val encoded = URLEncoder.encode(caseNo.trim(), "UTF-8")
+            val cleanCase = caseNo.trim()
+            val cacheKey = "varasat:${path}:${cleanCase.lowercase()}"
+            val encoded = URLEncoder.encode(cleanCase, "UTF-8")
             val request = Request.Builder()
                 .url("$BASE/$path?caseno=$encoded")
                 .header("User-Agent", UA)
                 .header("Accept", "application/json, text/plain, */*")
                 .header("Referer", PORTAL_URL)
                 .build()
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string()?.trim() ?: ""
-                if (!response.isSuccessful) {
-                    throw IllegalStateException("Server error HTTP ${response.code}")
+            try {
+                client.newCall(request).execute().use { response ->
+                    val body = response.body?.string()?.trim() ?: ""
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Server error HTTP ${response.code}")
+                    }
+                    if (body.isEmpty() || body == "null") {
+                        JSONArray()
+                    } else {
+                        val arr = JSONArray(body)
+                        if (arr.length() > 0) {
+                            OnDemandCache.put("varasat", cacheKey, body)
+                        }
+                        arr
+                    }
                 }
-                if (body.isEmpty() || body == "null") {
-                    JSONArray()
-                } else {
-                    JSONArray(body)
-                }
+            } catch (e: Exception) {
+                val cached = OnDemandCache.get(cacheKey)
+                if (cached != null) runCatching { JSONArray(cached.payload) }.getOrElse { throw e }
+                else throw e
             }
         }
 

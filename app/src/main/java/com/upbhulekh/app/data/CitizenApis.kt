@@ -39,7 +39,9 @@ data class WeatherResult(
     val precipitation: Double,
     val windKmh: Double,
     val code: Int,
-    val days: List<WeatherDay>
+    val days: List<WeatherDay>,
+    val fromCache: Boolean = false,
+    val savedAtMs: Long = 0L
 )
 
 object WeatherApi {
@@ -135,6 +137,52 @@ object WeatherApi {
         else -> "सामान्य मौसम"
     }
 
+    private fun weatherCacheKey(district: WeatherDistrict) = "weather:${district.english.lowercase()}"
+
+    private fun parseWeatherJson(district: WeatherDistrict, raw: String, fromCache: Boolean, savedAtMs: Long): WeatherResult {
+        val json = JSONObject(raw)
+        val cur = json.getJSONObject("current")
+        val daily = json.getJSONObject("daily")
+        val times = daily.getJSONArray("time")
+        val codes = daily.getJSONArray("weather_code")
+        val maxArr = daily.getJSONArray("temperature_2m_max")
+        val minArr = daily.getJSONArray("temperature_2m_min")
+        val rainArr = daily.getJSONArray("precipitation_probability_max")
+        val days = buildList {
+            for (i in 0 until times.length()) {
+                add(
+                    WeatherDay(
+                        date = times.optString(i),
+                        code = codes.optInt(i, 0),
+                        maxTemp = maxArr.optDouble(i, 0.0),
+                        minTemp = minArr.optDouble(i, 0.0),
+                        rainProb = rainArr.optInt(i, 0)
+                    )
+                )
+            }
+        }
+        return WeatherResult(
+            district = district,
+            observedTime = cur.optString("time"),
+            temp = cur.optDouble("temperature_2m", 0.0),
+            feelsLike = cur.optDouble("apparent_temperature", 0.0),
+            humidity = cur.optInt("relative_humidity_2m", 0),
+            precipitation = cur.optDouble("precipitation", 0.0),
+            windKmh = cur.optDouble("wind_speed_10m", 0.0),
+            code = cur.optInt("weather_code", 0),
+            days = days,
+            fromCache = fromCache,
+            savedAtMs = savedAtMs
+        )
+    }
+
+    fun loadCachedForecast(district: WeatherDistrict): WeatherResult? {
+        val entry = OnDemandCache.get(weatherCacheKey(district)) ?: return null
+        return runCatching {
+            parseWeatherJson(district, entry.payload, fromCache = true, savedAtMs = entry.savedAtMs)
+        }.getOrNull()
+    }
+
     suspend fun fetchForecast(district: WeatherDistrict): WeatherResult = withContext(Dispatchers.IO) {
         val url = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=${district.lat}&longitude=${district.lon}" +
@@ -148,38 +196,10 @@ object WeatherApi {
             .build()
         sharedCitizenClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            val json = JSONObject(resp.body?.string().orEmpty())
-            val cur = json.getJSONObject("current")
-            val daily = json.getJSONObject("daily")
-            val times = daily.getJSONArray("time")
-            val codes = daily.getJSONArray("weather_code")
-            val maxArr = daily.getJSONArray("temperature_2m_max")
-            val minArr = daily.getJSONArray("temperature_2m_min")
-            val rainArr = daily.getJSONArray("precipitation_probability_max")
-            val days = buildList {
-                for (i in 0 until times.length()) {
-                    add(
-                        WeatherDay(
-                            date = times.optString(i),
-                            code = codes.optInt(i, 0),
-                            maxTemp = maxArr.optDouble(i, 0.0),
-                            minTemp = minArr.optDouble(i, 0.0),
-                            rainProb = rainArr.optInt(i, 0)
-                        )
-                    )
-                }
-            }
-            WeatherResult(
-                district = district,
-                observedTime = cur.optString("time"),
-                temp = cur.optDouble("temperature_2m", 0.0),
-                feelsLike = cur.optDouble("apparent_temperature", 0.0),
-                humidity = cur.optInt("relative_humidity_2m", 0),
-                precipitation = cur.optDouble("precipitation", 0.0),
-                windKmh = cur.optDouble("wind_speed_10m", 0.0),
-                code = cur.optInt("weather_code", 0),
-                days = days
-            )
+            val raw = resp.body?.string().orEmpty()
+            val parsed = parseWeatherJson(district, raw, fromCache = false, savedAtMs = System.currentTimeMillis())
+            OnDemandCache.put("weather", weatherCacheKey(district), raw)
+            parsed
         }
     }
 }
@@ -198,6 +218,32 @@ data class PostOfficeItem(
 )
 
 object PostalPinApi {
+    private fun pinCacheKey(query: String) = "pin:${query.trim().lowercase()}"
+
+    private fun parsePinResponse(raw: String): List<PostOfficeItem> {
+        val arr = JSONArray(raw)
+        val first = arr.optJSONObject(0) ?: return emptyList()
+        if (first.optString("Status") != "Success") return emptyList()
+        val offices = first.optJSONArray("PostOffice") ?: return emptyList()
+        return buildList {
+            for (i in 0 until offices.length()) {
+                val o = offices.optJSONObject(i) ?: continue
+                add(
+                    PostOfficeItem(
+                        name = o.optString("Name"),
+                        branchType = o.optString("BranchType"),
+                        deliveryStatus = o.optString("DeliveryStatus"),
+                        block = o.optString("Block"),
+                        district = o.optString("District"),
+                        division = o.optString("Division"),
+                        state = o.optString("State"),
+                        pincode = o.optString("Pincode")
+                    )
+                )
+            }
+        }
+    }
+
     suspend fun search(query: String): List<PostOfficeItem> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.isEmpty()) return@withContext emptyList()
@@ -213,28 +259,22 @@ object PostalPinApi {
             .header("Accept", "application/json")
             .header("User-Agent", "UPInfoHub/1.12")
             .build()
-        sharedCitizenClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            val arr = JSONArray(resp.body?.string().orEmpty())
-            val first = arr.optJSONObject(0) ?: return@withContext emptyList()
-            if (first.optString("Status") != "Success") return@withContext emptyList()
-            val offices = first.optJSONArray("PostOffice") ?: return@withContext emptyList()
-            buildList {
-                for (i in 0 until offices.length()) {
-                    val o = offices.optJSONObject(i) ?: continue
-                    add(
-                        PostOfficeItem(
-                            name = o.optString("Name"),
-                            branchType = o.optString("BranchType"),
-                            deliveryStatus = o.optString("DeliveryStatus"),
-                            block = o.optString("Block"),
-                            district = o.optString("District"),
-                            division = o.optString("Division"),
-                            state = o.optString("State"),
-                            pincode = o.optString("Pincode")
-                        )
-                    )
+        try {
+            sharedCitizenClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val raw = resp.body?.string().orEmpty()
+                val items = parsePinResponse(raw)
+                if (items.isNotEmpty()) {
+                    OnDemandCache.put("pin", pinCacheKey(clean), raw)
                 }
+                items
+            }
+        } catch (e: Exception) {
+            val cached = OnDemandCache.get(pinCacheKey(clean))
+            if (cached != null) {
+                runCatching { parsePinResponse(cached.payload) }.getOrElse { throw e }
+            } else {
+                throw e
             }
         }
     }
@@ -259,6 +299,27 @@ data class IfscInfo(
 )
 
 object IfscApi {
+    private fun ifscCacheKey(code: String) = "ifsc:${code.trim().uppercase()}"
+
+    private fun parseIfscJson(clean: String, raw: String): IfscInfo {
+        val o = JSONObject(raw)
+        return IfscInfo(
+            ifsc = o.optString("IFSC", clean),
+            bank = o.optString("BANK"),
+            branch = o.optString("BRANCH"),
+            address = o.optString("ADDRESS"),
+            city = o.optString("CITY"),
+            district = o.optString("DISTRICT"),
+            state = o.optString("STATE"),
+            micr = o.optString("MICR"),
+            contact = o.optString("CONTACT"),
+            upi = o.optBoolean("UPI", false),
+            imps = o.optBoolean("IMPS", false),
+            neft = o.optBoolean("NEFT", false),
+            rtgs = o.optBoolean("RTGS", false)
+        )
+    }
+
     suspend fun lookup(ifscCode: String): IfscInfo = withContext(Dispatchers.IO) {
         val clean = ifscCode.trim().uppercase()
         if (clean.length != 11) {
@@ -269,27 +330,26 @@ object IfscApi {
             .header("Accept", "application/json")
             .header("User-Agent", "UPInfoHub/1.12")
             .build()
-        sharedCitizenClient.newCall(req).execute().use { resp ->
-            if (resp.code == 404) {
-                throw IllegalStateException("यह IFSC कोड नहीं मिला। कृपया कोड दोबारा जांचें।")
+        try {
+            sharedCitizenClient.newCall(req).execute().use { resp ->
+                if (resp.code == 404) {
+                    throw IllegalStateException("यह IFSC कोड नहीं मिला। कृपया कोड दोबारा जांचें।")
+                }
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val raw = resp.body?.string().orEmpty()
+                val parsed = parseIfscJson(clean, raw)
+                OnDemandCache.put("ifsc", ifscCacheKey(clean), raw)
+                parsed
             }
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            val o = JSONObject(resp.body?.string().orEmpty())
-            IfscInfo(
-                ifsc = o.optString("IFSC", clean),
-                bank = o.optString("BANK"),
-                branch = o.optString("BRANCH"),
-                address = o.optString("ADDRESS"),
-                city = o.optString("CITY"),
-                district = o.optString("DISTRICT"),
-                state = o.optString("STATE"),
-                micr = o.optString("MICR"),
-                contact = o.optString("CONTACT"),
-                upi = o.optBoolean("UPI", false),
-                imps = o.optBoolean("IMPS", false),
-                neft = o.optBoolean("NEFT", false),
-                rtgs = o.optBoolean("RTGS", false)
-            )
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("नहीं मिला") == true) throw e
+            val cached = OnDemandCache.get(ifscCacheKey(clean))
+            if (cached != null) runCatching { parseIfscJson(clean, cached.payload) }.getOrElse { throw e }
+            else throw e
+        } catch (e: Exception) {
+            val cached = OnDemandCache.get(ifscCacheKey(clean))
+            if (cached != null) runCatching { parseIfscJson(clean, cached.payload) }.getOrElse { throw e }
+            else throw e
         }
     }
 }

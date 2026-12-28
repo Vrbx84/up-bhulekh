@@ -30,6 +30,7 @@ class ScreenStackSerializerTest {
             Screen.Glossary,
             Screen.DistrictMap,
             Screen.OcrScanner,
+            Screen.GpsLandCamera,
             Screen.Weather("Pratapgarh"),
             Screen.PostalPin("230001"),
             Screen.Ifsc("SBIN0000157"),

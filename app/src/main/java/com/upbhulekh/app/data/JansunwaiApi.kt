@@ -145,7 +145,11 @@ object JansunwaiApi {
                 .addQueryParameter("comtype", "0")
                 .build().toString()
             val html = getText(detailUrl)
-            return parseComplaintHtml(html)
+            val parsed = parseComplaintHtml(html)
+            if (parsed.pairs.isNotEmpty() || parsed.fullText.isNotBlank()) {
+                OnDemandCache.put("jansunwai", "jansunwai:$cleanCode:$cleanMob", html)
+            }
+            return parsed
         }
     }
 

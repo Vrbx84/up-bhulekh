@@ -19,7 +19,8 @@ data class BackupPayload(
     val recent: Preset?,
     val favVillages: List<FavoriteVillage>,
     val favOwners: List<FavoriteOwner>,
-    val monitored: List<MonitoredKhata>
+    val monitored: List<MonitoredKhata>,
+    val pinnedServiceIds: List<String> = emptyList()
 )
 
 data class BackupRestoreSummary(
@@ -27,7 +28,8 @@ data class BackupRestoreSummary(
     val favOwnersCount: Int,
     val monitoredCount: Int,
     val themeRestored: Boolean,
-    val recentRestored: Boolean
+    val recentRestored: Boolean,
+    val pinnedServicesCount: Int = 0
 )
 
 /**
@@ -133,6 +135,11 @@ object BackupManager {
             )
         }
         root.put("monitored", mArr)
+        if (payload.pinnedServiceIds.isNotEmpty()) {
+            val pArr = JSONArray()
+            PinnedServices.normalize(payload.pinnedServiceIds).forEach { pArr.put(it) }
+            root.put("pinnedServiceIds", pArr)
+        }
         return root.toString(2)
     }
 
@@ -217,6 +224,11 @@ object BackupManager {
             }
         }
 
+        val pArr = root.optJSONArray("pinnedServiceIds")
+        val pinnedIds = if (pArr != null) {
+            PinnedServices.normalize(List(pArr.length()) { i -> pArr.optString(i) })
+        } else emptyList()
+
         return BackupPayload(
             schemaVersion = ver,
             app = APP_ID,
@@ -226,7 +238,8 @@ object BackupManager {
             recent = recent,
             favVillages = favVillages,
             favOwners = favOwners,
-            monitored = monitored
+            monitored = monitored,
+            pinnedServiceIds = pinnedIds
         )
     }
 
@@ -267,7 +280,8 @@ object BackupManager {
             recent = loadRecent(context),
             favVillages = AppStore.loadFavoriteVillages(context),
             favOwners = AppStore.loadFavoriteOwners(context),
-            monitored = AppStore.loadMonitored(context)
+            monitored = AppStore.loadMonitored(context),
+            pinnedServiceIds = PinnedServices.load(context)
         )
         return buildBackupJson(payload)
     }
@@ -308,12 +322,20 @@ object BackupManager {
             recentRestored = true
         }
 
+        if (parsed.pinnedServiceIds.isNotEmpty()) {
+            val mergedPins = PinnedServices.normalize(
+                PinnedServices.load(context) + parsed.pinnedServiceIds
+            )
+            PinnedServices.save(context, mergedPins)
+        }
+
         return BackupRestoreSummary(
             favVillagesCount = parsed.favVillages.size,
             favOwnersCount = parsed.favOwners.size,
             monitoredCount = parsed.monitored.size,
             themeRestored = themeRestored,
-            recentRestored = recentRestored
+            recentRestored = recentRestored,
+            pinnedServicesCount = parsed.pinnedServiceIds.size
         )
     }
 }

@@ -137,6 +137,7 @@ object BhulekhApi {
     /** Call once from the Activity. Restores the cached JWT if still valid. */
     fun init(context: Context) {
         appContext = context.applicationContext
+        OnDemandCache.init(context.applicationContext)
         val prefs = context.getSharedPreferences("bhulekh_api", Context.MODE_PRIVATE)
         val savedJwt = prefs.getString("jwt", null)
         val savedExp = prefs.getLong("jwt_exp", 0L)
@@ -341,6 +342,11 @@ object BhulekhApi {
     private fun readCache(key: String, disk: Boolean): Pair<Long, String>? {
         memCache[key]?.let { return it }
         if (!disk) return null
+        OnDemandCache.get("bhulekh:$key", appContext)?.let { entry ->
+            val pair = entry.savedAtMs to entry.payload
+            memCache[key] = pair
+            return pair
+        }
         return try {
             val file = cacheFile(key) ?: return null
             if (!file.exists()) return null
@@ -359,6 +365,7 @@ object BhulekhApi {
         val now = System.currentTimeMillis()
         memCache[key] = now to text
         if (!disk) return
+        OnDemandCache.put("bhulekh", "bhulekh:$key", text, appContext)
         try {
             val file = cacheFile(key) ?: return
             val tmp = File(file.parentFile, file.name + ".tmp")

@@ -151,10 +151,16 @@ fun MonitorDashboardScreen(
         containerColor = Color.Transparent,
         topBar = { AppBar("पिन व खतौनी मॉनिटर", onBack) }
     ) { padding ->
+        GlassPullToRefreshBox(
+            isRefreshing = checking,
+            onRefresh = { if (monitored.isNotEmpty()) checkAll() else reload() },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -311,6 +317,7 @@ fun MonitorDashboardScreen(
                     }
                 }
             }
+        }
         }
     }
 }

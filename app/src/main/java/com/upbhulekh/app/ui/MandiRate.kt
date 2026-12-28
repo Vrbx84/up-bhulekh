@@ -116,10 +116,16 @@ fun MandiRateScreen(onBack: () -> Unit) {
         containerColor = Color.Transparent,
         topBar = { AppBar("मंडी भाव (दैनिक)", onBack) }
     ) { padding ->
-        LazyColumn(
+        GlassPullToRefreshBox(
+            isRefreshing = loading,
+            onRefresh = { loadRates(selectedState, districtFilter) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+        ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
                 .imePadding()
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -223,6 +229,9 @@ fun MandiRateScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            if (res.fromCache && res.fetchedAtMillis > 0L) {
+                                OfflineCachePill(res.fetchedAtMillis)
+                            }
                             if (filteredRecords.isNotEmpty()) {
                                 val highlight = buildString {
                                     append("${selectedState.hindi} के प्रमुख मंडी भाव। ")
@@ -305,6 +314,7 @@ fun MandiRateScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(top = 6.dp, bottom = 18.dp)
                 )
             }
+        }
         }
     }
 

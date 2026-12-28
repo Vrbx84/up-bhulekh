@@ -3,6 +3,7 @@ package com.upbhulekh.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.R
 import com.upbhulekh.app.data.HindiMatcher
+import com.upbhulekh.app.data.OnDemandCacheCore
 import com.upbhulekh.app.data.RecordRow
 import com.upbhulekh.app.ui.theme.GlassBannerSurface
 import com.upbhulekh.app.ui.theme.GlassCard
@@ -295,5 +301,59 @@ internal fun RecordCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * Reusable Material 3 pull-to-refresh container compatible with Compose BOM 2024.05.00
+ * (Material 3 1.2.1 `PullToRefreshContainer`).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlassPullToRefreshBox(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val state = rememberPullToRefreshState()
+    if (state.isRefreshing) {
+        LaunchedEffect(Unit) {
+            onRefresh()
+        }
+    }
+    LaunchedEffect(isRefreshing) {
+        if (!isRefreshing && state.isRefreshing) {
+            state.endRefresh()
+        }
+    }
+    Box(modifier = modifier.nestedScroll(state.nestedScrollConnection)) {
+        content()
+        PullToRefreshContainer(
+            state = state,
+            modifier = Modifier.align(Alignment.TopCenter),
+            contentColor = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+/** Subtle status pill shown when viewing previously cached data offline. */
+@Composable
+fun OfflineCachePill(savedAtMs: Long, modifier: Modifier = Modifier) {
+    val isDark = LocalGlassPalette.current.isDark
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (isDark) Color(0x33FFB300) else Color(0x22BF360C))
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = OnDemandCacheCore.offlinePillLabel(savedAtMs),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isDark) Color(0xFFFFD54F) else Color(0xFFBF360C),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

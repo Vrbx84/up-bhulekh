@@ -43,6 +43,7 @@ sealed class Screen {
     object Glossary : Screen()
     object DistrictMap : Screen()
     object OcrScanner : Screen()
+    object GpsLandCamera : Screen()
     data class Registry(val district: District? = null) : Screen()
     data class Vaad(
         val mode: Int,
@@ -156,6 +157,7 @@ object ScreenStackSerializer {
                 is Screen.Glossary -> o.put("t", "glossary")
                 is Screen.DistrictMap -> o.put("t", "district_map")
                 is Screen.OcrScanner -> o.put("t", "ocr_scanner")
+                is Screen.GpsLandCamera -> o.put("t", "gps_land_camera")
                 is Screen.Registry -> {
                     o.put("t", "registry")
                     s.district?.let { o.put("d", encodeDistrict(it)) }
@@ -235,6 +237,7 @@ object ScreenStackSerializer {
                     "glossary" -> Screen.Glossary
                     "district_map" -> Screen.DistrictMap
                     "ocr_scanner" -> Screen.OcrScanner
+                    "gps_land_camera" -> Screen.GpsLandCamera
                     "registry" -> Screen.Registry(decodeDistrict(o.optJSONObject("d")))
                     "vaad" -> Screen.Vaad(
                         mode = o.optInt("m", 0),

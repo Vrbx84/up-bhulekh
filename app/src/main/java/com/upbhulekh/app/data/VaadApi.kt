@@ -192,21 +192,33 @@ object VaadApi {
         // ---------- 1) case-number search ----------
 
         suspend fun searchByCaseNo(caseNo: String): VaadResult {
-            request(BASE + "Search_CaseAutoNo.aspx", null)
-            val (btnName, btnValue) = submitButton()
-            val html = request(
-                BASE + "Search_CaseAutoNo.aspx",
-                formFields(
-                    mapOf(
-                        "__EVENTTARGET" to "",
-                        "__EVENTARGUMENT" to "",
-                        P + "txt_autono" to caseNo.trim(),
-                        P + "hdn_autono" to "",
-                        btnName to btnValue
+            val cleanCase = caseNo.trim()
+            val cacheKey = "vaad_case:${cleanCase.lowercase()}"
+            return try {
+                request(BASE + "Search_CaseAutoNo.aspx", null)
+                val (btnName, btnValue) = submitButton()
+                val html = request(
+                    BASE + "Search_CaseAutoNo.aspx",
+                    formFields(
+                        mapOf(
+                            "__EVENTTARGET" to "",
+                            "__EVENTARGUMENT" to "",
+                            P + "txt_autono" to cleanCase,
+                            P + "hdn_autono" to "",
+                            btnName to btnValue
+                        )
                     )
                 )
-            )
-            return parseResult(html)
+                val parsed = parseResult(html)
+                if (parsed.rows.isNotEmpty()) {
+                    OnDemandCache.put("vaad", cacheKey, html)
+                }
+                parsed
+            } catch (e: Exception) {
+                val cached = OnDemandCache.get(cacheKey)
+                if (cached != null) runCatching { parseResult(cached.payload) }.getOrElse { throw e }
+                else throw e
+            }
         }
 
         // ---------- 2) gata-wise search ----------

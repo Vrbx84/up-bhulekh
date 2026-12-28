@@ -238,17 +238,21 @@ object OfficerDirectoryApi {
                 .put("sourceUrl", result.sourceUrl)
                 .put("fetchedAtMs", result.fetchedAtMs)
                 .put("officers", arr)
+            val serialized = obj.toString()
+            OnDemandCache.put("officers", "officers:${result.districtSlug.lowercase()}", serialized, context)
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(result.districtSlug, obj.toString()).apply()
+                .edit().putString(result.districtSlug, serialized).apply()
         } catch (_: Exception) {
             // Best-effort offline cache
         }
     }
 
     fun loadCache(context: Context, slug: String): OfficerDirectoryResult? {
+        val raw = OnDemandCache.get("officers:${slug.lowercase()}", context)?.payload
+            ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(slug, null)
+            ?: return null
         return try {
-            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(slug, null) ?: return null
             val obj = JSONObject(raw)
             val arr = obj.optJSONArray("officers") ?: return null
             val list = List(arr.length()) { i ->

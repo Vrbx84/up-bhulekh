@@ -87,6 +87,7 @@ fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
             Button(
                 onClick = {
                     val clean = EdistrictStatusHelper.normalizeSrn(srn)
+                    EdistrictStatusHelper.recordViewedSrn(clean)
                     val encoded = URLEncoder.encode(clean, "UTF-8")
                     onOpenWeb(
                         "आवेदन स्थिति",
@@ -200,8 +201,15 @@ fun OfficerContactsScreen(
         containerColor = Color.Transparent,
         topBar = { AppBar("राजस्व अधिकारी संपर्क सूची", onBack) }
     ) { padding ->
+        GlassPullToRefreshBox(
+            isRefreshing = loading,
+            onRefresh = { district?.let { loadDirectory(it) } },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding()
+            Modifier.fillMaxSize().imePadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -252,6 +260,9 @@ fun OfficerContactsScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    if (dir.fromCache && dir.fetchedAtMs > 0L) {
+                        OfflineCachePill(dir.fetchedAtMs)
+                    }
                     OutlinedTextField(
                         value = filterQuery,
                         onValueChange = { filterQuery = it },
@@ -320,6 +331,7 @@ fun OfficerContactsScreen(
                 "नोट: अधिकारियों के नंबर तबादले से बदलते रहते हैं — ताज़ा विवरण के लिए 'ताज़ा करें' या 'वेबसाइट' बटन दबाएं।",
                 fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
         }
     }
 

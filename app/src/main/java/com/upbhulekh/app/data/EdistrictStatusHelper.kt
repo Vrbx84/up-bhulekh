@@ -60,4 +60,17 @@ object EdistrictStatusHelper {
     /** Basic sanity check for eDistrict 15-digit SRN (Service Request Number). */
     fun normalizeSrn(input: String): String =
         input.trim().replace(Regex("\\s+"), "")
+
+    /** Persists last-checked SRN metadata in OnDemandCache (never fabricates status HTML). */
+    fun recordViewedSrn(srn: String) {
+        val clean = normalizeSrn(srn)
+        if (clean.length < 4) return
+        OnDemandCache.put("edistrict", "edistrict_srn:$clean", clean)
+    }
+
+    fun lastViewedSrn(srn: String): CachedEntry? {
+        val clean = normalizeSrn(srn)
+        if (clean.isEmpty()) return null
+        return OnDemandCache.get("edistrict_srn:$clean")
+    }
 }

@@ -177,9 +177,12 @@ object MandiApi {
     }
 
     fun loadCache(context: Context, state: String): MandiResult? {
+        val cacheKey = "mandi:${state.trim().lowercase()}"
+        val raw = OnDemandCache.get(cacheKey, context)?.payload
+            ?: context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_CACHE_PREFIX + state.lowercase(), null)
+            ?: return null
         return try {
-            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_CACHE_PREFIX + state.lowercase(), null) ?: return null
             val json = JSONObject(raw)
             val arr = json.optJSONArray("records") ?: return null
             val records = ArrayList<MandiRecord>(arr.length())
@@ -238,8 +241,10 @@ object MandiApi {
                 .put("is_sample_key", result.isSampleKey)
                 .put("fetched_at", result.fetchedAtMillis)
                 .put("records", arr)
+            val serialized = obj.toString()
+            OnDemandCache.put("mandi", "mandi:${state.trim().lowercase()}", serialized, context)
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().putString(KEY_CACHE_PREFIX + state.lowercase(), obj.toString()).apply()
+                .edit().putString(KEY_CACHE_PREFIX + state.lowercase(), serialized).apply()
         } catch (_: Exception) {
             // Best-effort offline cache.
         }

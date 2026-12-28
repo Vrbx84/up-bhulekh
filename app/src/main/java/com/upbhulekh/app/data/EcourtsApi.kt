@@ -179,6 +179,9 @@ object EcourtsApi {
             val html = json.optString("casetype_list")
                 .ifBlank { json.optString("historytable") }
             val result = parseCaseHtml(html)
+            if (!result.notFound && result.fullText.isNotBlank()) {
+                OnDemandCache.put("ecourts", "ecourts_cnr:$cnr", html)
+            }
             result to freshCap
         }
     }

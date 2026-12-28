@@ -20,8 +20,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.AppStore
 import com.upbhulekh.app.data.BackupManager
+import com.upbhulekh.app.data.OnDemandCache
+import com.upbhulekh.app.data.OnDemandCacheCore
 import com.upbhulekh.app.data.UpdateInfo
 import com.upbhulekh.app.ui.theme.AppThemePreset
 import com.upbhulekh.app.ui.theme.GlassCard
@@ -62,6 +66,9 @@ fun SettingsScreen(
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var checking by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    var cacheStats by remember { mutableStateOf(OnDemandCache.stats(context)) }
+    var showClearCacheDialog by remember { mutableStateOf(false) }
+    var cacheStatus by remember { mutableStateOf<String?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -243,6 +250,51 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "कैश प्रबंधन (Smart Cache)",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "सहेजा गया कैश: ${OnDemandCacheCore.formatSizeHi(cacheStats.totalBytes)} • ${cacheStats.itemCount} आइटम",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "केवल वही लाइव डेटा सेव होता है जिसे आपने देखा है (अधिकतम 50 MB LRU)। कैश साफ़ करने पर सेव PDF, पिन ग्राम, मॉनिटर खाते, थीम व GPS फ़ोटो सुरक्षित रहते हैं।",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { showClearCacheDialog = true },
+                            enabled = cacheStats.itemCount > 0 || cacheStats.totalBytes > 0L
+                        ) {
+                            Text("कैश साफ़ करें", fontSize = 12.5.sp)
+                        }
+                        TextButton(onClick = {
+                            cacheStats = OnDemandCache.stats(context)
+                        }) {
+                            Text("↻ जांचें", fontSize = 12.5.sp)
+                        }
+                    }
+                    cacheStatus?.let {
+                        Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
@@ -316,5 +368,31 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showClearCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearCacheDialog = false },
+            title = { Text("कैश साफ़ करें?") },
+            text = {
+                Text("यह केवल `api_cache/` का अस्थायी ऑनलाइन कैश हटाएगा। आपके सेव PDF, पिन ग्राम/खातेदार, मॉनिटर खाते, थीम और GPS फ़ोटो बिल्कुल सुरक्षित रहेंगे।")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val deleted = OnDemandCache.clear(context)
+                    cacheStats = OnDemandCache.stats(context)
+                    showClearCacheDialog = false
+                    cacheStatus = "$deleted कैश आइटम साफ़ किए गए।"
+                    Toast.makeText(context, cacheStatus, Toast.LENGTH_SHORT).show()
+                }) {
+                    Text("साफ़ करें")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCacheDialog = false }) {
+                    Text("रद्द करें")
+                }
+            }
+        )
     }
 }

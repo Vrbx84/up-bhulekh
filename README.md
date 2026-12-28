@@ -6,12 +6,12 @@
 
 [![Build & Release Android APK](https://github.com/Vrbx84/up-info-hub/actions/workflows/build.yml/badge.svg)](https://github.com/Vrbx84/up-info-hub/actions/workflows/build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-info-hub?label=Release)](https://github.com/Vrbx84/up-info-hub/releases/latest)
-[![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2034)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
+[![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2035)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, Vaad, Varasat, Jansunwai/IGRS, Mandi Rate, Kisan Weather, Registry, Circle Rate, PIN Code, Bank IFSC, UP Police & eCourts** — ek hi clean **Liquid Glass** Android app ke andar.
+Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, Vaad, Varasat, Jansunwai/IGRS, Mandi Rate, Kisan Weather, Registry, Circle Rate, GPS Land Camera, PIN Code, Bank IFSC, UP Police & eCourts** — ek hi clean **Liquid Glass** Android app ke andar.
 
-An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **6 Category Folder Tabs** (perfect 3×2 grid) with **`Native` / `Hybrid` / `Web` / `Offline`** badges, preserved scroll/tab state, step-by-step in-app WebView navigation, and **Global Bilingual Pop-up Search** (Hindi ↔ English).
+An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **6 Category Folder Tabs** (3×2 grid) with **106 total cards (`98` unique; 8 shared across tabs)** — **`18` Native / `5` Hybrid / `12` Offline / `59` Web / `12` Chrome Tab** — preserved scroll/tab state, pull-to-refresh everywhere, **Smart On-Demand Cache (50 MB LRU)**, **Quick Access Pins (max 6)**, live connectivity banner, **Global Bilingual Pop-up Search** (Hindi ↔ English), and **zero `CAMERA` permission** GPS Land Camera.
 
 > **Windows Desktop Companion:** [Vrbx84/up-info-hub-windows](https://github.com/Vrbx84/up-info-hub-windows)
 
@@ -27,7 +27,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 
 ## Features (6 Category Folder Tabs)
 
-### 1. भूमि रिकॉर्ड (17)
+### 1. भूमि रिकॉर्ड (18)
 - **खतौनी / खसरा देखें** (`Native`) — Real-time `upbhulekh.gov.in` lookup (District → Tehsil → Village, Gata / Khata / Name / Full Village list), opened-owner ticks ✓, offline disk cache (`2h fresh / 30d stale`), UTF-8 BOM CSV export, and **2 Hindi PDF formats** (Combined Owner PDF & Official Landscape ROR PDF).
 - **पिछली देखी गई खतौनी** (`Native`) & **खतौनी मॉनिटर** (`Native`) — Pin favorite villages/owners, save khata snapshots, and detect live changes.
 - **भू-नक्शा** (`Native`) — Live `upbhunaksha.gov.in` cadastral plot map + details.
@@ -35,6 +35,7 @@ An unofficial Android app for Uttar Pradesh land records & everyday citizen serv
 - **वरासत स्थिति** (`Native`) — Captcha-free `rccms.up.gov.in` JSON status (`ISRG Root YR` strict TLS).
 - **जमीन की रजिस्ट्री** (`Hybrid`) — `igrsup.gov.in` native SRO/village/captcha lookup + in-app WebView fallback.
 - **सर्कल रेट** (`Native`) — `igrsup.gov.in` evaluation rate list PDF download & cache.
+- **GPS लैंड कैमरा** (`Hybrid`) — System camera (`TakePicture`, **zero `CAMERA` permission**) with translucent Hindi land/GPS card stamp (`Noto Sans Devanagari`), EXIF GPS tags, reverse geocoding, local save under `filesDir/gps_land_photos/`, and 1-tap share.
 - **सेव PDF** (`Offline`), **दस्तावेज़ स्कैनर / OCR** (`Offline`), **स्टाम्प ड्यूटी कैलकुलेटर** (`Offline`), **UP जिला मानचित्र (75)** (`Offline`), **भूमि शब्दकोश / गाइड** (`Offline`) & **क्षेत्रफल कैलकुलेटर** (`Offline`).
 
 ### 2. मंडी व मौसम (2)
@@ -193,6 +194,18 @@ app/src/main/java/com/upbhulekh/app/
     ├── CsvExport.kt           # UTF-8 BOM Excel CSV exporter
     └── theme/                 # Theme.kt & Glass.kt Liquid Glass primitives
 ```
+
+---
+
+## Performance, Smart Cache & Permissions
+
+- **Smart On-Demand Persistent Cache (`data/OnDemandCache.kt`):** Only live responses actually viewed by the user are saved inside `cacheDir/api_cache/` with SHA-256 filenames, atomic `.tmp` writes, and a hard **50 MB LRU eviction** cap. Blank/failed responses and captcha images are never cached.
+  - Manage or clear cache anytime from **Settings → कैश प्रबंधन (Smart Cache)** (deletes *only* `api_cache/`; never touches saved PDFs, favorites, monitored Khatas, theme, GPS photos, or backups).
+- **Pull-to-Refresh & Smooth Navigation:** `SwipeRefreshLayout` in `WebScreen` (enabled only at `scrollY == 0`) with initial loading overlay, Material 3 `PullToRefreshContainer` on Mandi Rate, Weather, Officer Contacts & Monitor screens, live `NetworkMonitor` offline banner, `AnimatedContent` screen transitions, and scoped `LazyColumn` keys (`activeTab.id`).
+- **Quick Access Pins (`data/PinnedServices.kt`):** Star up to 6 favorite services on Home (`★`/`☆`) with backwards-compatible `pinnedServiceIds` backup/restore (`schemaVersion = 1`).
+- **Minimal Permissions:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, and `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` (only for GPS Land Camera). Still **NO `CAMERA`**, `RECORD_AUDIO`, `REQUEST_INSTALL_PACKAGES`, or broad storage permissions.
+- **Optional Portals Status (Live Probe 2026-12-28):** `fcs.up.gov.in`, `sspy-up.gov.in`, and `egramswaraj.gov.in` all timed out (`curl` exit 28 after 8s) from the probe host, so they intentionally remain in `WebScreen` without fabricated selectors.
+- **Android 16 (`targetSdk 36`) Readiness:** Stays on `compileSdk = 35` / `targetSdk = 35` to avoid breaking AGP `8.5.0` / Kotlin `1.9.24` / Compose Compiler `1.5.14`. To upgrade to API 36 later: bump AGP to `8.9+`, Kotlin to `2.0+` with the Compose Compiler Gradle plugin, update `compileSdk`/`targetSdk = 36`, and re-test edge-to-edge + predictive back insets.
 
 ---
 

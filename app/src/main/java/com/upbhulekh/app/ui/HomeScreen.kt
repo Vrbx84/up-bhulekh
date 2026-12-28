@@ -1,7 +1,9 @@
 package com.upbhulekh.app.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -35,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.AppStore
 import com.upbhulekh.app.data.BhulekhApi
 import com.upbhulekh.app.data.District
+import com.upbhulekh.app.data.PinnedServices
 import com.upbhulekh.app.data.Tehsil
 import com.upbhulekh.app.data.UpdateInfo
 import com.upbhulekh.app.data.Village
@@ -62,7 +68,9 @@ private data class HomeItem(
     val subtitle: String,
     val mode: PortalMode,
     val action: () -> Screen
-)
+) {
+    val pinId: String get() = title.replace(Regex("""\s*\(\d+\)$"""), "").trim()
+}
 
 @Composable
 private fun PortalModeBadge(mode: PortalMode) {
@@ -145,11 +153,13 @@ internal fun HomeScreen(
     var favVillages by remember { mutableStateOf(AppStore.loadFavoriteVillages(context)) }
     var favOwners by remember { mutableStateOf(AppStore.loadFavoriteOwners(context)) }
     var alertCount by remember { mutableStateOf(AppStore.loadMonitored(context).count { it.lastChanges.isNotEmpty() }) }
+    var pinnedIds by remember { mutableStateOf(PinnedServices.load(context)) }
 
     fun refreshPins() {
         favVillages = AppStore.loadFavoriteVillages(context)
         favOwners = AppStore.loadFavoriteOwners(context)
         alertCount = AppStore.loadMonitored(context).count { it.lastChanges.isNotEmpty() }
+        pinnedIds = PinnedServices.load(context)
     }
 
     LaunchedEffect(pendingSearch) {
@@ -168,7 +178,7 @@ internal fun HomeScreen(
             BhulekhApi.prefetchFasli(it.village.code, it.district.code)
         }
     }
-    val categoryTabs: List<HomeCategoryTab> = listOf(
+    val categoryTabs: List<HomeCategoryTab> = remember(recent, alertCount) { listOf(
         HomeCategoryTab(
             id = "land",
             title = "भूमि रिकॉर्ड",
@@ -203,6 +213,7 @@ internal fun HomeScreen(
                     HomeItem("UP जिला मानचित्र (75)", "नक्शे से मौसम/खतौनी/अधिकारी खोलें", PortalMode.LOCAL) { Screen.DistrictMap },
                     HomeItem("भूमि शब्दकोश / गाइड", "खाता, वरासत, धारा 24/34/80/116", PortalMode.LOCAL) { Screen.Glossary },
                     HomeItem("दस्तावेज़ स्कैनर / OCR", "PDF स्कैन व ऑफ़लाइन हिंदी OCR", PortalMode.LOCAL) { Screen.OcrScanner },
+                    HomeItem("GPS लैंड कैमरा", "खेत फ़ोटो पर हिंदी भूमि व GPS स्टैम्प", PortalMode.HYBRID) { Screen.GpsLandCamera },
                     HomeItem("सेव PDF", "डाउनलोड व स्कैन की गई PDF", PortalMode.LOCAL) { Screen.SavedPdfs },
                     HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools }
                 )
@@ -497,13 +508,28 @@ internal fun HomeScreen(
                     HomeItem("स्टाम्प ड्यूटी कैलकुलेटर", "2026 UP दरें व महिला छूट गणना", PortalMode.LOCAL) { Screen.StampDuty },
                     HomeItem("भूमि शब्दकोश / गाइड", "22 राजस्व शब्द व धाराएँ (सरल हिंदी)", PortalMode.LOCAL) { Screen.Glossary },
                     HomeItem("दस्तावेज़ स्कैनर / OCR", "PDF स्कैन व ऑफ़लाइन हिंदी OCR", PortalMode.LOCAL) { Screen.OcrScanner },
+                    HomeItem("GPS लैंड कैमरा", "खेत फ़ोटो पर हिंदी भूमि व GPS स्टैम्प", PortalMode.HYBRID) { Screen.GpsLandCamera },
                     HomeItem("UP जिला मानचित्र (75)", "इंटरैक्टिव ऑफ़लाइन मानचित्र", PortalMode.LOCAL) { Screen.DistrictMap },
                     HomeItem("क्षेत्रफल कैलकुलेटर", "हेक्टेयर / एकड़ / बीघा", PortalMode.LOCAL) { Screen.Tools },
                     HomeItem("सेटिंग / थीम", "लिक्विड ग्लास थीम, बैकअप व लाइसेंस", PortalMode.LOCAL) { Screen.Settings }
                 )
             )
         )
-    )
+    ) }
+    val allItemsByPinId = remember(categoryTabs) {
+        val map = LinkedHashMap<String, HomeItem>()
+        for (tab in categoryTabs) {
+            for ((_, list) in tab.sections) {
+                for (item in list) {
+                    map.putIfAbsent(item.pinId, item)
+                }
+            }
+        }
+        map
+    }
+    val pinnedItems = remember(pinnedIds, allItemsByPinId) {
+        pinnedIds.mapNotNull { allItemsByPinId[it] }
+    }
     val activeTab = categoryTabs.firstOrNull { it.id == selectedTabId } ?: categoryTabs.first()
 
     Scaffold(
@@ -526,7 +552,7 @@ internal fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             updateInfo?.let { info ->
-                item {
+                item(key = "update_banner", contentType = "banner") {
                     GlassCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
@@ -551,7 +577,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            item {
+            item(key = "global_search_card", contentType = "search") {
                 GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -603,8 +629,57 @@ internal fun HomeScreen(
                     }
                 }
             }
+            if (pinnedItems.isNotEmpty()) {
+                item(key = "quick_access_pins", contentType = "pins") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "पसंदीदा (Quick Access)",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 2.dp, top = 2.dp)
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(pinnedItems, key = { "pin_${it.pinId}" }) { item ->
+                                GlassCard(
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = { onOpen(item.action()) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            "★",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier
+                                                .semantics { contentDescription = "${item.title} को पसंदीदा से हटाएं" }
+                                                .clickable {
+                                                    pinnedIds = PinnedServices.toggle(context, item.pinId)
+                                                }
+                                        )
+                                        Text(
+                                            item.title,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             // Category Folder Tabs (future portals get their own tab cleanly)
-            items(categoryTabs.chunked(2)) { pair ->
+            items(
+                items = categoryTabs.chunked(2),
+                key = { pair -> "tabrow_${pair.joinToString("_") { it.id }}" },
+                contentType = { "tab_row" }
+            ) { pair ->
                 Row(
                     Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -652,19 +727,27 @@ internal fun HomeScreen(
                 }
             }
             for ((section, items) in activeTab.sections) {
-                item {
+                item(
+                    key = "sec_${activeTab.id}_$section",
+                    contentType = "section_header"
+                ) {
                     Text(
                         section, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 2.dp)
                     )
                 }
-                items(items.chunked(2)) { rowItems ->
+                items(
+                    items = items.chunked(2),
+                    key = { rowItems -> "row_${activeTab.id}_${section}_${rowItems.joinToString("_") { it.title }}" },
+                    contentType = { "service_row" }
+                ) { rowItems ->
                     Row(
                         Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         for (item in rowItems) {
+                            val isPinned = item.pinId in pinnedIds
                             GlassCard(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 shape = RoundedCornerShape(18.dp),
@@ -675,12 +758,46 @@ internal fun HomeScreen(
                                     verticalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column {
-                                        Text(
-                                            item.title,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Text(
+                                                item.title,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = if (isPinned) "★" else "☆",
+                                                fontSize = 17.sp,
+                                                color = if (isPinned) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier
+                                                    .padding(start = 6.dp)
+                                                    .semantics {
+                                                        contentDescription = if (isPinned) {
+                                                            "${item.title} को पसंदीदा से हटाएं"
+                                                        } else {
+                                                            "${item.title} को पसंदीदा में जोड़ें"
+                                                        }
+                                                    }
+                                                    .clickable {
+                                                        val wasPinned = item.pinId in pinnedIds
+                                                        if (!wasPinned && pinnedIds.size >= PinnedServices.MAX_PINS) {
+                                                            Toast.makeText(
+                                                                context,
+                                                                "अधिकतम ${PinnedServices.MAX_PINS} सेवाएँ पिन की जा सकती हैं।",
+                                                                Toast.LENGTH_SHORT
+                                                            ).show()
+                                                        } else {
+                                                            pinnedIds = PinnedServices.toggle(context, item.pinId)
+                                                        }
+                                                    }
+                                            )
+                                        }
                                         Spacer(Modifier.height(3.dp))
                                         Text(
                                             item.subtitle, fontSize = 12.sp,
@@ -696,7 +813,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            item {
+            item(key = "home_disclaimer", contentType = "disclaimer") {
                 Text(
                     DISCLAIMER, fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -18,6 +18,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.upbhulekh.app.ui.theme.GlassBannerSurface
 import com.upbhulekh.app.ui.theme.GlassCard
 import com.upbhulekh.app.ui.theme.LocalGlassPalette
@@ -73,6 +77,7 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
     var currentUrl by remember(url) { mutableStateOf(url) }
     var pageTitle by remember(title) { mutableStateOf(title) }
     var loadProgress by remember { mutableStateOf(0) }
+    var hasFinishedFirstLoad by remember(url) { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     fun destroyTempWebView(wv: WebView) {
@@ -253,10 +258,14 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                     }
                 }
             }
+            Box(modifier = Modifier.fillMaxSize().weight(1f)) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    WebView(ctx).apply {
+                    val swipe = SwipeRefreshLayout(ctx).apply {
+                        setColorSchemeColors(customTabColor)
+                    }
+                    val wv = WebView(ctx).apply {
                         webViewRef = this
                         val cookieMgr = CookieManager.getInstance()
                         cookieMgr.setAcceptCookie(true)
@@ -313,6 +322,8 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
 
                             override fun onPageFinished(view: WebView, loadedUrl: String) {
                                 currentUrl = loadedUrl
+                                hasFinishedFirstLoad = true
+                                swipe.isRefreshing = false
                                 syncNavState(view)
                                 val t = view.title?.trim()
                                 if (!t.isNullOrEmpty() && !t.startsWith("http")) {
@@ -327,6 +338,8 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                                 error: WebResourceError
                             ) {
                                 if (request.isForMainFrame) {
+                                    swipe.isRefreshing = false
+                                    hasFinishedFirstLoad = true
                                     val desc = error.description?.toString() ?: "लोड त्रुटि"
                                     errorMessage = "यह पेज ऐप के अंदर नहीं खुल सका ($desc)। कृपया \"Chrome में खोलें\" दबाएं।"
                                 }
@@ -338,12 +351,17 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                                 error: SslError
                             ) {
                                 handler.cancel()
+                                swipe.isRefreshing = false
+                                hasFinishedFirstLoad = true
                                 errorMessage = "इस वेबसाइट के SSL सर्टिफ़िकेट में समस्या है (कुछ सरकारी/यूनिवर्सिटी साइटों का सर्टिफ़िकेट सिर्फ़ Chrome स्वीकार करता है)। कृपया \"Chrome में खोलें\" दबाएं।"
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                 loadProgress = newProgress
+                                if (newProgress >= 95) {
+                                    swipe.isRefreshing = false
+                                }
                             }
 
                             override fun onCreateWindow(
@@ -405,8 +423,33 @@ internal fun WebScreen(title: String, url: String, jsAfterLoad: String? = null, 
                         }
                         loadUrl(url)
                     }
+                    swipe.setOnChildScrollUpCallback { _, _ -> wv.scrollY > 0 }
+                    swipe.setOnRefreshListener {
+                        errorMessage = null
+                        wv.reload()
+                    }
+                    swipe.addView(wv)
+                    swipe
                 }
             )
+            if (!hasFinishedFirstLoad && loadProgress < 25 && errorMessage == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard(shape = RoundedCornerShape(20.dp), elevation = 6.dp) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(Modifier.size(34.dp), strokeWidth = 3.dp)
+                            Text("पोर्टल लोड हो रहा है...", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+            }
         }
     }
 }
