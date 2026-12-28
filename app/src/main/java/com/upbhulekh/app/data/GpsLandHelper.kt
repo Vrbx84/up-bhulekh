@@ -8,6 +8,7 @@ data class GpsStampData(
     val latitude: Double,
     val longitude: Double,
     val accuracyMeters: Float,
+    val timeMs: Long = 0L,
     val headingDeg: Float? = null
 )
 
@@ -37,6 +38,17 @@ object GpsLandHelper {
         val diff = abs(normalizeAzimuthDeg(nextDeg) - normalizeAzimuthDeg(currentDeg))
         val circularDiff = minOf(diff, 360f - diff)
         return circularDiff >= minDeltaDeg
+    }
+
+    fun formatGpsLineHi(fix: GpsStampData): String =
+        "GPS: ${formatDecimal(fix.latitude, fix.longitude)}  (${accuracyLabelHi(fix.accuracyMeters)})"
+
+    fun formatDmsLineHi(fix: GpsStampData): String {
+        val heading = fix.headingDeg
+            ?.takeIf { it.isFinite() && !it.isNaN() }
+            ?.let { " • दिशा: ${compassDirectionHi(it)}" }
+            .orEmpty()
+        return "DMS: ${toDms(fix.latitude, true)} ${toDms(fix.longitude, false)}$heading"
     }
 
     fun extractLocalitySuggestion(

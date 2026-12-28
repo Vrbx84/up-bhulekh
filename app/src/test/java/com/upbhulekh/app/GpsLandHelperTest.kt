@@ -1,6 +1,7 @@
 package com.upbhulekh.app
 
 import com.upbhulekh.app.data.GpsLandHelper
+import com.upbhulekh.app.data.GpsStampData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,5 +75,30 @@ class GpsLandHelperTest {
         assertTrue(GpsLandHelper.accuracyLabelHi(20.0f).contains("सामान्य"))
         assertTrue(GpsLandHelper.accuracyLabelHi(45.0f).contains("कमज़ोर"))
         assertTrue(GpsLandHelper.DISCLAIMER_HI.contains("धारा 24"))
+    }
+
+    @Test
+    fun formatsGpsAndDmsStampLinesWithAndWithoutHeading() {
+        val withHeading = GpsStampData(
+            latitude = 25.8972,
+            longitude = 81.9453,
+            accuracyMeters = 4.2f,
+            timeMs = 1_760_000_000_000L,
+            headingDeg = 90f
+        )
+        assertEquals(
+            "GPS: 25.897200, 81.945300  (±4.2m (उत्कृष्ट))",
+            GpsLandHelper.formatGpsLineHi(withHeading)
+        )
+        assertEquals(
+            "DMS: 25°53'49.9\"N 81°56'43.1\"E • दिशा: पूर्व (E)",
+            GpsLandHelper.formatDmsLineHi(withHeading)
+        )
+
+        val noHeading = withHeading.copy(headingDeg = null)
+        assertEquals(
+            "DMS: 25°53'49.9\"N 81°56'43.1\"E",
+            GpsLandHelper.formatDmsLineHi(noHeading)
+        )
     }
 }
