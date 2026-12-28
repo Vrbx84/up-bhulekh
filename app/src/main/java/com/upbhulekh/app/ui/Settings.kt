@@ -1,5 +1,7 @@
 package com.upbhulekh.app.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -38,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +64,10 @@ import com.upbhulekh.app.ui.theme.LocalGlassPalette
 import com.upbhulekh.app.ui.theme.loadSavedTheme
 import kotlinx.coroutines.launch
 
+private const val SUPPORT_UPI_ID = "firoz.fa505-2@okhdfcbank"
+private const val SUPPORT_PAYEE_NAME = "UP Info Hub"
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     currentTheme: AppThemePreset,
@@ -64,7 +76,9 @@ fun SettingsScreen(
 ) {
     val g = LocalGlassPalette.current
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    var selectedAmount by remember { mutableStateOf<String?>("51") }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -287,6 +301,75 @@ fun SettingsScreen(
                     }
                     cacheStatus?.let {
                         Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "सपोर्ट / दान करें (UPI)",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "अगर UP Info Hub आपके काम आता है, तो स्वैच्छिक रूप से UPI (GPay / PhonePe / Paytm) द्वारा सपोर्ट कर सकते हैं।",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "UPI ID: $SUPPORT_UPI_ID",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("21" to "₹21", "51" to "₹51", "101" to "₹101", null to "अन्य").forEach { (amt, label) ->
+                            FilterChip(
+                                selected = selectedAmount == amt,
+                                onClick = { selectedAmount = amt },
+                                label = { Text(label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(onClick = {
+                            val builder = Uri.Builder()
+                                .scheme("upi")
+                                .authority("pay")
+                                .appendQueryParameter("pa", SUPPORT_UPI_ID)
+                                .appendQueryParameter("pn", SUPPORT_PAYEE_NAME)
+                                .appendQueryParameter("cu", "INR")
+                                .appendQueryParameter("tn", "Support UP Info Hub")
+                            selectedAmount?.let { builder.appendQueryParameter("am", "$it.00") }
+                            safeStartActivity(
+                                context,
+                                Intent(Intent.ACTION_VIEW, builder.build()),
+                                "कोई UPI ऐप (GPay/PhonePe/Paytm) नहीं मिला।"
+                            )
+                        }) {
+                            Text("UPI ऐप से सपोर्ट करें", fontSize = 12.5.sp)
+                        }
+                        OutlinedButton(onClick = {
+                            clipboard.setText(AnnotatedString(SUPPORT_UPI_ID))
+                            Toast.makeText(context, "UPI ID कॉपी हो गई!", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("UPI ID कॉपी करें", fontSize = 12.5.sp)
+                        }
                     }
                 }
             }
