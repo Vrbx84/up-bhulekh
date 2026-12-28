@@ -98,6 +98,7 @@ fun WeatherScreen(
         GlassPullToRefreshBox(
             isRefreshing = loading,
             onRefresh = { selected?.let { loadWeather(it) } },
+            canRefresh = selected != null,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

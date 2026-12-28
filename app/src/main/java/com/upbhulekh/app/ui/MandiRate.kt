@@ -119,6 +119,7 @@ fun MandiRateScreen(onBack: () -> Unit) {
         GlassPullToRefreshBox(
             isRefreshing = loading,
             onRefresh = { loadRates(selectedState, districtFilter) },
+            canRefresh = true,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

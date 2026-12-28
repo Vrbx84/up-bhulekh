@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,10 +63,12 @@ import java.util.Locale
  * (Live OkHttp scraping stays deferred because edistrict.up.gov.in timed out
  * during probe; never fabricate undocumented form endpoints.)
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     val context = LocalContext.current
     var srn by remember { mutableStateOf("") }
+    var recentSrns by remember { mutableStateOf(EdistrictStatusHelper.recentSrns()) }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { AppBar("आय/जाति/निवास (Status)", onBack) }
@@ -84,10 +87,32 @@ fun EdistrictStatusScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Uni
                 label = { Text("आवेदन संख्या / SRN") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (recentSrns.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "हाल में देखे गए SRN:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        recentSrns.forEach { recent ->
+                            SuggestionChip(
+                                onClick = { srn = recent },
+                                label = { Text(recent, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
+            }
             Button(
                 onClick = {
                     val clean = EdistrictStatusHelper.normalizeSrn(srn)
                     EdistrictStatusHelper.recordViewedSrn(clean)
+                    recentSrns = EdistrictStatusHelper.recentSrns()
                     val encoded = URLEncoder.encode(clean, "UTF-8")
                     onOpenWeb(
                         "आवेदन स्थिति",
@@ -204,6 +229,7 @@ fun OfficerContactsScreen(
         GlassPullToRefreshBox(
             isRefreshing = loading,
             onRefresh = { district?.let { loadDirectory(it) } },
+            canRefresh = district != null,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

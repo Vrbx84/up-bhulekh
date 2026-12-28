@@ -60,6 +60,10 @@ fun JansunwaiScreen(
     var loadingText by remember { mutableStateOf("कैप्चा लोड हो रहा है...") }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<JansunwaiResult?>(null) }
+    var cachedSavedAtMs by remember { mutableStateOf<Long?>(null) }
+    val cachedMatch = remember(complaintCode, mobile, result) {
+        JansunwaiApi.loadCachedComplaint(complaintCode, mobile)
+    }
 
     fun loadCaptcha(freshSession: Boolean) {
         scope.launch {
@@ -129,6 +133,7 @@ fun JansunwaiScreen(
                                     loadingText = "शिकायत स्थिति लोड हो रही है..."
                                     error = null
                                     result = null
+                                    cachedSavedAtMs = null
                                     try {
                                         result = session.trackComplaint(
                                             complaintCode = complaintCode,
@@ -151,6 +156,18 @@ fun JansunwaiScreen(
                             onOpenWeb("जनसुनवाई / IGRS", JansunwaiApi.TRACKER_URL)
                         }) {
                             Text("वेबसाइट")
+                        }
+                    }
+                    if (cachedMatch != null) {
+                        OutlinedButton(
+                            onClick = {
+                                result = cachedMatch.first
+                                cachedSavedAtMs = cachedMatch.second
+                                error = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("सेव स्थिति देखें")
                         }
                     }
                 }
@@ -179,6 +196,9 @@ fun JansunwaiScreen(
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        cachedSavedAtMs?.let { savedAt ->
+                            OfflineCachePill(savedAtMs = savedAt)
+                        }
                         if (res.pairs.isNotEmpty()) {
                             res.pairs.forEach { (k, v) ->
                                 Text("$k: $v", fontSize = 13.sp)

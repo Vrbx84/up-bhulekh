@@ -153,7 +153,11 @@ fun MonitorDashboardScreen(
     ) { padding ->
         GlassPullToRefreshBox(
             isRefreshing = checking,
-            onRefresh = { if (monitored.isNotEmpty()) checkAll() else reload() },
+            onRefresh = {
+                reload()
+                if (monitored.isNotEmpty()) checkAll()
+            },
+            canRefresh = true,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

@@ -243,11 +243,24 @@ object MandiApi {
                 .put("records", arr)
             val serialized = obj.toString()
             OnDemandCache.put("mandi", "mandi:${state.trim().lowercase()}", serialized, context)
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().putString(KEY_CACHE_PREFIX + state.lowercase(), serialized).apply()
         } catch (_: Exception) {
             // Best-effort offline cache.
         }
+    }
+
+    internal fun filterCacheKeysToRemove(allKeys: Set<String>): List<String> =
+        allKeys.filter { it.startsWith(KEY_CACHE_PREFIX) }
+
+    /** Removes only legacy `cache_*` keys; preserves `api_key` and `selected_state`. */
+    fun clearCache(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val toRemove = filterCacheKeysToRemove(prefs.all.keys)
+        if (toRemove.isNotEmpty()) {
+            val editor = prefs.edit()
+            toRemove.forEach { editor.remove(it) }
+            editor.apply()
+        }
+        return toRemove.size
     }
 
     internal fun parsePrice(value: Any?): Int = when (value) {

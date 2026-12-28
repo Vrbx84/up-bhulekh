@@ -60,6 +60,10 @@ fun EcourtsScreen(
     var loadingText by remember { mutableStateOf("कैप्चा लोड हो रहा है...") }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<EcourtsCaseResult?>(null) }
+    var cachedSavedAtMs by remember { mutableStateOf<Long?>(null) }
+    val cachedMatch = remember(cnr, result) {
+        if (cnr.length == 16) EcourtsApi.loadCachedByCnr(cnr) else null
+    }
 
     fun loadCaptcha(freshSession: Boolean) {
         scope.launch {
@@ -125,6 +129,7 @@ fun EcourtsScreen(
                                     loadingText = "केस स्थिति लोड हो रही है..."
                                     error = null
                                     result = null
+                                    cachedSavedAtMs = null
                                     try {
                                         val (res, freshCap) = session.searchByCnr(cnr, captchaText)
                                         result = res
@@ -149,6 +154,18 @@ fun EcourtsScreen(
                             onOpenWeb("eCourts ज़िला न्यायालय", EcourtsApi.BASE_URL)
                         }) {
                             Text("वेबसाइट")
+                        }
+                    }
+                    if (cachedMatch != null) {
+                        OutlinedButton(
+                            onClick = {
+                                result = cachedMatch.first
+                                cachedSavedAtMs = cachedMatch.second
+                                error = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("सेव परिणाम देखें")
                         }
                     }
                 }
@@ -177,6 +194,9 @@ fun EcourtsScreen(
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        cachedSavedAtMs?.let { savedAt ->
+                            OfflineCachePill(savedAtMs = savedAt)
+                        }
                         if (res.pairs.isNotEmpty()) {
                             res.pairs.forEach { (k, v) ->
                                 Text("$k: $v", fontSize = 13.sp)

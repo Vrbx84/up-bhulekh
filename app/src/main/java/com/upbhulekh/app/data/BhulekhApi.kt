@@ -331,7 +331,7 @@ object BhulekhApi {
 
     private fun cacheFile(key: String): File? {
         val ctx = appContext ?: return null
-        val dir = File(ctx.filesDir, "apicache").apply { mkdirs() }
+        val dir = File(ctx.filesDir, "apicache")
         val name = MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
@@ -365,17 +365,19 @@ object BhulekhApi {
         memCache[key] = now to text
         if (!disk) return
         OnDemandCache.put("bhulekh", "bhulekh:$key", text, appContext)
-        try {
-            val file = cacheFile(key) ?: return
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText("$now\n$text", Charsets.UTF_8)
-            if (!tmp.renameTo(file)) {
-                file.writeText("$now\n$text", Charsets.UTF_8)
-                tmp.delete()
+    }
+
+    /** Clears in-memory cache and legacy `filesDir/apicache/` files; leaves JWT/session untouched. */
+    fun clearCache(context: Context): Int {
+        memCache.clear()
+        var diskRemoved = 0
+        val dir = File(context.applicationContext.filesDir, "apicache")
+        if (dir.exists() && dir.isDirectory) {
+            dir.listFiles()?.forEach { f ->
+                if (f.isFile && f.delete()) diskRemoved++
             }
-        } catch (e: Exception) {
-            // Cache is best-effort; a failed write must not fail the request.
         }
+        return diskRemoved
     }
 
     /**
