@@ -11,9 +11,15 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Geocoder
 import android.location.Location
+import android.location.LocationManager
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,8 +48,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,28 +64,39 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.location.LocationManagerCompat
 import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.upbhulekh.app.data.GpsLandHelper
+import com.upbhulekh.app.data.GpsStampData
 import com.upbhulekh.app.ui.theme.GlassCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.resume
+
+private data class GeocodedPlace(
+    val fullAddress: String?,
+    val localitySuggestion: String?
+)
 
 /**
  * HYBRID GPS Land Camera — stamps translucent Hindi land/GPS card onto a photo
@@ -88,6 +107,7 @@ import kotlin.coroutines.resume
 @Composable
 fun GpsLandCameraScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
     var village by rememberSaveable { mutableStateOf("") }
@@ -96,14 +116,33 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
     var area by rememberSaveable { mutableStateOf("") }
     var owner by rememberSaveable { mutableStateOf("") }
 
-    var locationState by remember { mutableStateOf<Location?>(null) }
-    var addressText by remember { mutableStateOf<String?>(null) }
+    // Persisted GPS fix primitives survive camera process death & rotation.
+    var savedHasLocation by rememberSaveable { mutableStateOf(false) }
+    var savedLat by rememberSaveable { mutableStateOf(0.0) }
+    var savedLon by rememberSaveable { mutableStateOf(0.0) }
+    var savedAccuracy by rememberSaveable { mutableFloatStateOf(0f) }
+    var addressText by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Real compass heading from TYPE_ROTATION_VECTOR (works while standing still).
+    var liveHeadingDeg by remember { mutableFloatStateOf(Float.NaN) }
+    var hasCompassSensor by remember { mutableStateOf(true) }
+    var pendingCompassDeg by rememberSaveable { mutableFloatStateOf(Float.NaN) }
+
+    var locationEnabled by remember { mutableStateOf(isLocationEnabled(context)) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    var pendingCameraAfterPermission by rememberSaveable { mutableStateOf(false) }
+
     var fetchingLoc by remember { mutableStateOf(false) }
     var processingPhoto by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var pendingPhotoPath by rememberSaveable { mutableStateOf<String?>(null) }
     var savedPhotos by remember { mutableStateOf(listGpsPhotos(context)) }
-    var previewFile by remember { mutableStateOf<File?>(null) }
+    var previewFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Kept ONLY when a photo was captured without a GPS fix, for optional re-stamp.
+    var pendingRestampSourcePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastUnstampedOutputPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastCaptureHadGps by rememberSaveable { mutableStateOf(true) }
 
     fun hasLocationPermission(): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -111,16 +150,52 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
         return fine || coarse
     }
 
+    fun currentSavedFix(headingOverride: Float? = null): GpsStampData? {
+        if (!savedHasLocation || !GpsLandHelper.isValidCoordinate(savedLat, savedLon)) return null
+        val heading = headingOverride?.takeIf { it.isFinite() && !it.isNaN() }
+            ?: liveHeadingDeg.takeIf { it.isFinite() && !it.isNaN() }
+        return GpsStampData(
+            latitude = savedLat,
+            longitude = savedLon,
+            accuracyMeters = savedAccuracy,
+            headingDeg = heading
+        )
+    }
+
+    suspend fun applyLocationFix(loc: Location): GpsStampData {
+        savedLat = loc.latitude
+        savedLon = loc.longitude
+        savedAccuracy = loc.accuracy
+        savedHasLocation = GpsLandHelper.isValidCoordinate(loc.latitude, loc.longitude)
+        val place = withTimeoutOrNull(3_500L) {
+            reverseGeocode(context, loc.latitude, loc.longitude)
+        }
+        addressText = place?.fullAddress
+        if (village.isBlank() && !place?.localitySuggestion.isNullOrBlank()) {
+            village = place!!.localitySuggestion!!
+        }
+        statusMsg = "लोकेशन प्राप्त: ${GpsLandHelper.accuracyLabelHi(loc.accuracy)}"
+        return GpsStampData(
+            latitude = loc.latitude,
+            longitude = loc.longitude,
+            accuracyMeters = loc.accuracy,
+            headingDeg = liveHeadingDeg.takeIf { it.isFinite() && !it.isNaN() }
+        )
+    }
+
     fun refreshLocation() {
+        locationEnabled = isLocationEnabled(context)
         if (!hasLocationPermission()) return
+        if (!locationEnabled) {
+            statusMsg = "फ़ोन की GPS लोकेशन बंद है — कृपया सेटिंग से चालू करें।"
+            return
+        }
         scope.launch {
             fetchingLoc = true
             statusMsg = "GPS लोकेशन प्राप्त हो रही है..."
-            val loc = fetchBestLocation(context)
-            locationState = loc
+            val loc = withTimeoutOrNull(8_000L) { fetchBestLocation(context) }
             if (loc != null) {
-                addressText = reverseGeocode(context, loc.latitude, loc.longitude)
-                statusMsg = "लोकेशन प्राप्त: ${GpsLandHelper.accuracyLabelHi(loc.accuracy)}"
+                applyLocationFix(loc)
             } else {
                 statusMsg = "लोकेशन नहीं मिली — कृपया GPS चालू करें और खुले स्थान पर प्रयास करें।"
             }
@@ -128,16 +203,48 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
         }
     }
 
-    val locPermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (ok) {
-            refreshLocation()
-        } else {
-            statusMsg = "GPS लोकेशन अनुमति आवश्यक है।"
-            Toast.makeText(context, "कृपया लोकेशन अनुमति दें।", Toast.LENGTH_SHORT).show()
+    DisposableEffect(context) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotationSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        hasCompassSensor = rotationSensor != null
+        val rotationMatrix = FloatArray(9)
+        val orientationAngles = FloatArray(3)
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
+                SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                SensorManager.getOrientation(rotationMatrix, orientationAngles)
+                val rawDeg = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
+                val normalized = GpsLandHelper.normalizeAzimuthDeg(rawDeg)
+                if (GpsLandHelper.shouldUpdateHeading(liveHeadingDeg, normalized)) {
+                    liveHeadingDeg = normalized
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sm != null && rotationSensor != null) {
+            sm.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+        }
+        onDispose {
+            sm?.unregisterListener(listener)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val enabled = isLocationEnabled(context)
+                val justEnabled = !locationEnabled && enabled
+                locationEnabled = enabled
+                if (justEnabled && hasLocationPermission() && !fetchingLoc) {
+                    refreshLocation()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -146,14 +253,29 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
     ) { success ->
         val rawFile = pendingPhotoPath?.let { File(it) }
         pendingPhotoPath = null
+        val capturedHeading = pendingCompassDeg.takeIf { it.isFinite() && !it.isNaN() }
+            ?: liveHeadingDeg.takeIf { it.isFinite() && !it.isNaN() }
+        pendingCompassDeg = Float.NaN
+
         if (!success || rawFile == null || !rawFile.exists() || rawFile.length() == 0L) {
             runCatching { rawFile?.delete() }
             statusMsg = "फ़ोटो कैप्चर रद्द हुआ।"
             return@rememberLauncherForActivityResult
         }
+
         scope.launch {
             processingPhoto = true
             statusMsg = "फ़ोटो पर GPS विवरण अंकित हो रहा है..."
+            var fix = currentSavedFix(capturedHeading)
+            // One quick rescue attempt on return if fix was missing during capture.
+            if (fix == null && hasLocationPermission() && isLocationEnabled(context)) {
+                locationEnabled = true
+                val rescued = withTimeoutOrNull(4_000L) { fetchBestLocation(context) }
+                if (rescued != null) {
+                    fix = applyLocationFix(rescued).copy(headingDeg = capturedHeading)
+                }
+            }
+
             val outFile = withContext(Dispatchers.IO) {
                 stampAndSavePhoto(
                     context = context,
@@ -163,24 +285,42 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
                     gata = gata.trim(),
                     area = area.trim(),
                     owner = owner.trim(),
-                    location = locationState,
+                    gpsFix = fix,
                     address = addressText
                 )
             }
-            runCatching { rawFile.delete() }
             processingPhoto = false
+
             if (outFile != null) {
                 savedPhotos = listGpsPhotos(context)
-                previewFile = outFile
-                statusMsg = "GPS लैंड फ़ोटो सुरक्षित सेव हो गई।"
+                previewFilePath = outFile.absolutePath
+                if (fix != null) {
+                    // Clean up any previous restamp source once a valid GPS photo is saved.
+                    pendingRestampSourcePath?.let { prev -> runCatching { File(prev).delete() } }
+                    pendingRestampSourcePath = null
+                    lastUnstampedOutputPath = null
+                    lastCaptureHadGps = true
+                    runCatching { rawFile.delete() }
+                    statusMsg = "GPS लैंड फ़ोटो सुरक्षित सेव हो गई।"
+                } else {
+                    // Retain raw image ONLY when GPS was unavailable, enabling optional re-stamp.
+                    pendingRestampSourcePath?.let { prev ->
+                        if (prev != rawFile.absolutePath) runCatching { File(prev).delete() }
+                    }
+                    pendingRestampSourcePath = rawFile.absolutePath
+                    lastUnstampedOutputPath = outFile.absolutePath
+                    lastCaptureHadGps = false
+                    statusMsg = "फ़ोटो सेव हुई, पर GPS उपलब्ध नहीं था। GPS मिलने पर नीचे 'दोबारा स्टैम्प करें' दबाएं।"
+                }
                 Toast.makeText(context, statusMsg, Toast.LENGTH_SHORT).show()
             } else {
+                runCatching { rawFile.delete() }
                 statusMsg = "फ़ोटो प्रोसेस नहीं हो सकी। कृपया फिर प्रयास करें।"
             }
         }
     }
 
-    fun launchSystemCamera() {
+    fun launchSystemCameraNow() {
         val tmpDir = File(context.filesDir, "tmp_camera").apply { mkdirs() }
         val tmpFile = File(tmpDir, "raw_${System.currentTimeMillis()}.jpg")
         val uri = try {
@@ -190,20 +330,132 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
             return
         }
         pendingPhotoPath = tmpFile.absolutePath
+        pendingCompassDeg = if (liveHeadingDeg.isFinite() && !liveHeadingDeg.isNaN()) {
+            liveHeadingDeg
+        } else {
+            Float.NaN
+        }
         try {
             cameraLauncher.launch(uri)
         } catch (_: Exception) {
             pendingPhotoPath = null
+            pendingCompassDeg = Float.NaN
             runCatching { tmpFile.delete() }
             statusMsg = "इस डिवाइस पर कैमरा ऐप उपलब्ध नहीं है।"
         }
     }
 
+    fun fetchAndLaunchCamera() {
+        locationEnabled = isLocationEnabled(context)
+        if (!savedHasLocation && !fetchingLoc && hasLocationPermission() && locationEnabled) {
+            scope.launch {
+                fetchingLoc = true
+                statusMsg = "कैमरा खुलने से पहले GPS लोकेशन प्राप्त हो रही है..."
+                val loc = withTimeoutOrNull(6_000L) { fetchBestLocation(context) }
+                if (loc != null) {
+                    applyLocationFix(loc)
+                } else {
+                    statusMsg = "GPS अभी नहीं मिला — कैमरा खुल रहा है (बाद में री-स्टैम्प कर सकते हैं)।"
+                }
+                fetchingLoc = false
+                launchSystemCameraNow()
+            }
+        } else {
+            launchSystemCameraNow()
+        }
+    }
+
+    fun restampFromLatestGps() {
+        val sourcePath = pendingRestampSourcePath ?: return
+        val sourceFile = File(sourcePath)
+        if (!sourceFile.exists() || sourceFile.length() == 0L) {
+            pendingRestampSourcePath = null
+            statusMsg = "री-स्टैम्प के लिए मूल फ़ोटो उपलब्ध नहीं है।"
+            return
+        }
+        if (!hasLocationPermission()) {
+            statusMsg = "पहले GPS लोकेशन अनुमति दें।"
+            return
+        }
+        locationEnabled = isLocationEnabled(context)
+        if (!locationEnabled) {
+            statusMsg = "फ़ोन की GPS लोकेशन बंद है — कृपया सेटिंग से चालू करें।"
+            return
+        }
+        scope.launch {
+            fetchingLoc = true
+            statusMsg = "नवीनतम GPS लोकेशन ली जा रही है..."
+            val loc = withTimeoutOrNull(6_000L) { fetchBestLocation(context) }
+            val fix = if (loc != null) applyLocationFix(loc) else currentSavedFix()
+            fetchingLoc = false
+            if (fix == null) {
+                statusMsg = "अभी भी GPS नहीं मिला — खुले स्थान पर पुनः प्रयास करें।"
+                return@launch
+            }
+            processingPhoto = true
+            statusMsg = "फ़ोटो पर GPS विवरण दोबारा अंकित हो रहा है..."
+            val oldOutput = lastUnstampedOutputPath?.let { File(it) }
+            val outFile = withContext(Dispatchers.IO) {
+                stampAndSavePhoto(
+                    context = context,
+                    sourceFile = sourceFile,
+                    village = village.trim(),
+                    khata = khata.trim(),
+                    gata = gata.trim(),
+                    area = area.trim(),
+                    owner = owner.trim(),
+                    gpsFix = fix,
+                    address = addressText
+                )
+            }
+            processingPhoto = false
+            if (outFile != null) {
+                runCatching { oldOutput?.delete() }
+                runCatching { sourceFile.delete() }
+                pendingRestampSourcePath = null
+                lastUnstampedOutputPath = null
+                lastCaptureHadGps = true
+                previewFilePath = outFile.absolutePath
+                savedPhotos = listGpsPhotos(context)
+                statusMsg = "GPS विवरण सफलतापूर्वक दोबारा स्टैम्प हो गया।"
+                Toast.makeText(context, statusMsg, Toast.LENGTH_SHORT).show()
+            } else {
+                statusMsg = "फ़ोटो दोबारा प्रोसेस नहीं हो सकी।"
+            }
+        }
+    }
+
+    val locPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val openCameraNext = pendingCameraAfterPermission
+        pendingCameraAfterPermission = false
+        if (ok) {
+            permissionDenied = false
+            locationEnabled = isLocationEnabled(context)
+            if (openCameraNext) {
+                fetchAndLaunchCamera()
+            } else {
+                refreshLocation()
+            }
+        } else {
+            permissionDenied = true
+            statusMsg = "GPS लोकेशन अनुमति नहीं मिली — बिना GPS के भी फ़ोटो ले सकते हैं।"
+            Toast.makeText(context, "कृपया लोकेशन अनुमति दें।", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     LaunchedEffect(Unit) {
-        if (hasLocationPermission()) {
+        locationEnabled = isLocationEnabled(context)
+        if (hasLocationPermission() && locationEnabled && !savedHasLocation) {
             refreshLocation()
         }
     }
+
+    val savedFix = currentSavedFix()
+    val previewFile = previewFilePath?.let { path -> File(path).takeIf { it.exists() } }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -270,42 +522,66 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
                         TextButton(
                             enabled = !fetchingLoc,
                             onClick = {
-                                if (hasLocationPermission()) refreshLocation()
-                                else locPermLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                if (hasLocationPermission()) {
+                                    refreshLocation()
+                                } else {
+                                    pendingCameraAfterPermission = false
+                                    locPermLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
                                     )
-                                )
+                                }
                             }
                         ) {
                             Text(if (hasLocationPermission()) "↻ GPS रिफ्रेश" else "GPS अनुमति दें")
                         }
                     }
-                    val loc = locationState
-                    if (loc != null) {
+
+                    if (savedFix != null) {
                         Text(
-                            "निर्देशांक: ${GpsLandHelper.formatDecimal(loc.latitude, loc.longitude)}",
+                            "निर्देशांक: ${GpsLandHelper.formatDecimal(savedFix.latitude, savedFix.longitude)}",
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "DMS: ${GpsLandHelper.toDms(loc.latitude, true)}  ${GpsLandHelper.toDms(loc.longitude, false)}",
+                            "DMS: ${GpsLandHelper.toDms(savedFix.latitude, true)}  ${GpsLandHelper.toDms(savedFix.longitude, false)}",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        val heading = if (loc.hasBearing()) GpsLandHelper.compassDirectionHi(loc.bearing) else "उपलब्ध नहीं"
+                        val headingLabel = savedFix.headingDeg?.let { GpsLandHelper.compassDirectionHi(it) }
+                            ?: if (hasCompassSensor) "उपलब्ध नहीं" else "कम्पास सेंसर नहीं"
                         Text(
-                            "सटीकता: ${GpsLandHelper.accuracyLabelHi(loc.accuracy)} • दिशा: $heading",
+                            "सटीकता: ${GpsLandHelper.accuracyLabelHi(savedFix.accuracyMeters)} • दिशा: $headingLabel",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         addressText?.takeIf { it.isNotBlank() }?.let {
                             Text("पता: $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
+                        val headingLabel = liveHeadingDeg.takeIf { it.isFinite() && !it.isNaN() }
+                            ?.let { GpsLandHelper.compassDirectionHi(it) }
                         Text(
-                            "अभी GPS लोकेशन लोड नहीं हुई है। (बिना लोकेशन भी फ़ोटो ले सकते हैं।)",
+                            "अभी GPS लोकेशन लोड नहीं हुई है।" +
+                                if (headingLabel != null) " • लाइव दिशा: $headingLabel" else "",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    if (!locationEnabled && hasLocationPermission()) {
+                        OutlinedButton(
+                            onClick = {
+                                safeStartActivity(
+                                    context,
+                                    Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS),
+                                    "लोकेशन सेटिंग नहीं खुल सकी।"
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("GPS / लोकेशन चालू करें (Settings)")
+                        }
+                    }
+
                     if (fetchingLoc || processingPhoto) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -320,11 +596,36 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
 
                     Spacer(Modifier.height(4.dp))
                     Button(
-                        enabled = !processingPhoto,
-                        onClick = { launchSystemCamera() },
+                        enabled = !processingPhoto && !fetchingLoc,
+                        onClick = {
+                            if (!hasLocationPermission()) {
+                                pendingCameraAfterPermission = true
+                                locPermLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            } else {
+                                fetchAndLaunchCamera()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
                     ) {
-                        Text("कैमरा खोलें व GPS फ़ोटो लें", fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (fetchingLoc) "GPS प्राप्त हो रहा है..." else "कैमरा खोलें व GPS फ़ोटो लें",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (permissionDenied && !hasLocationPermission()) {
+                        OutlinedButton(
+                            enabled = !processingPhoto && !fetchingLoc,
+                            onClick = { launchSystemCameraNow() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("बिना GPS के फ़ोटो लें")
+                        }
                     }
                 }
             }
@@ -346,13 +647,30 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
                                 contentScale = ContentScale.FillWidth,
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             )
+                            if (!lastCaptureHadGps && pendingRestampSourcePath != null && file.absolutePath == lastUnstampedOutputPath) {
+                                OutlinedButton(
+                                    enabled = !fetchingLoc && !processingPhoto,
+                                    onClick = { restampFromLatestGps() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("नवीनतम GPS से दोबारा स्टैम्प करें")
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { shareGpsPhoto(context, file) }) {
                                     Text("शेयर करें")
                                 }
                                 OutlinedButton(onClick = {
                                     if (file.delete()) {
-                                        previewFile = null
+                                        if (lastUnstampedOutputPath == file.absolutePath) {
+                                            pendingRestampSourcePath?.let { prev ->
+                                                runCatching { File(prev).delete() }
+                                            }
+                                            pendingRestampSourcePath = null
+                                            lastUnstampedOutputPath = null
+                                            lastCaptureHadGps = true
+                                        }
+                                        previewFilePath = null
                                         savedPhotos = listGpsPhotos(context)
                                     }
                                 }) { Text("हटाएं") }
@@ -383,7 +701,7 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            TextButton(onClick = { previewFile = file }) { Text("देखें") }
+                            TextButton(onClick = { previewFilePath = file.absolutePath }) { Text("देखें") }
                             Spacer(Modifier.width(2.dp))
                             TextButton(onClick = { shareGpsPhoto(context, file) }) { Text("शेयर") }
                         }
@@ -402,6 +720,11 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
         }
     }
+}
+
+private fun isLocationEnabled(context: Context): Boolean {
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
+    return LocationManagerCompat.isLocationEnabled(lm)
 }
 
 private fun gpsPhotosDir(context: Context): File =
@@ -448,16 +771,15 @@ private suspend fun fetchBestLocation(context: Context): Location? {
 }
 
 @Suppress("DEPRECATION")
-private suspend fun reverseGeocode(context: Context, lat: Double, lon: Double): String? {
+private suspend fun reverseGeocode(context: Context, lat: Double, lon: Double): GeocodedPlace? {
     if (!Geocoder.isPresent()) return null
     val geocoder = Geocoder(context, Locale("hi", "IN"))
     return try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            suspendCancellableCoroutine { cont ->
+        val addr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            suspendCancellableCoroutine<android.location.Address?> { cont ->
                 geocoder.getFromLocation(lat, lon, 1, object : Geocoder.GeocodeListener {
                     override fun onGeocode(addresses: MutableList<android.location.Address>) {
-                        val line = addresses.firstOrNull()?.getAddressLine(0)
-                        if (cont.isActive) cont.resume(line)
+                        if (cont.isActive) cont.resume(addresses.firstOrNull())
                     }
                     override fun onError(errorMessage: String?) {
                         if (cont.isActive) cont.resume(null)
@@ -466,9 +788,20 @@ private suspend fun reverseGeocode(context: Context, lat: Double, lon: Double): 
             }
         } else {
             withContext(Dispatchers.IO) {
-                geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()?.getAddressLine(0)
+                geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()
             }
-        }
+        } ?: return null
+
+        val fullLine = addr.getAddressLine(0)
+        GeocodedPlace(
+            fullAddress = fullLine,
+            localitySuggestion = GpsLandHelper.extractLocalitySuggestion(
+                subLocality = addr.subLocality,
+                locality = addr.locality,
+                subAdminArea = addr.subAdminArea,
+                addressLine = fullLine
+            )
+        )
     } catch (_: Exception) {
         null
     }
@@ -491,7 +824,7 @@ private fun stampAndSavePhoto(
     gata: String,
     area: String,
     owner: String,
-    location: Location?,
+    gpsFix: GpsStampData?,
     address: String?
 ): File? {
     var raw: Bitmap? = null
@@ -556,10 +889,13 @@ private fun stampAndSavePhoto(
             ).joinToString("  •  ")
             if (landMeta.isNotBlank()) add(landMeta)
             if (owner.isNotBlank()) add("खातेदार: $owner")
-            if (location != null) {
-                add("GPS: ${GpsLandHelper.formatDecimal(location.latitude, location.longitude)}  (${GpsLandHelper.accuracyLabelHi(location.accuracy)})")
-                val heading = if (location.hasBearing()) " • दिशा: ${GpsLandHelper.compassDirectionHi(location.bearing)}" else ""
-                add("DMS: ${GpsLandHelper.toDms(location.latitude, true)} ${GpsLandHelper.toDms(location.longitude, false)}$heading")
+            if (gpsFix != null && GpsLandHelper.isValidCoordinate(gpsFix.latitude, gpsFix.longitude)) {
+                add("GPS: ${GpsLandHelper.formatDecimal(gpsFix.latitude, gpsFix.longitude)}  (${GpsLandHelper.accuracyLabelHi(gpsFix.accuracyMeters)})")
+                val heading = gpsFix.headingDeg
+                    ?.takeIf { it.isFinite() && !it.isNaN() }
+                    ?.let { " • दिशा: ${GpsLandHelper.compassDirectionHi(it)}" }
+                    .orEmpty()
+                add("DMS: ${GpsLandHelper.toDms(gpsFix.latitude, true)} ${GpsLandHelper.toDms(gpsFix.longitude, false)}$heading")
             } else {
                 add("GPS: उपलब्ध नहीं")
             }
@@ -607,8 +943,6 @@ private fun stampAndSavePhoto(
         FileOutputStream(outFile).use { out ->
             wrk.compress(Bitmap.CompressFormat.JPEG, 90, out)
         }
-        wrk.recycle()
-        working = null
 
         // Write EXIF GPS metadata tags
         runCatching {
@@ -617,11 +951,11 @@ private fun stampAndSavePhoto(
                 ExifInterface.TAG_DATETIME,
                 SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date())
             )
-            if (location != null) {
-                exifOut.setAttribute(ExifInterface.TAG_GPS_LATITUDE, GpsLandHelper.toExifRational(location.latitude))
-                exifOut.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, if (location.latitude >= 0) "N" else "S")
-                exifOut.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, GpsLandHelper.toExifRational(location.longitude))
-                exifOut.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, if (location.longitude >= 0) "E" else "W")
+            if (gpsFix != null && GpsLandHelper.isValidCoordinate(gpsFix.latitude, gpsFix.longitude)) {
+                exifOut.setAttribute(ExifInterface.TAG_GPS_LATITUDE, GpsLandHelper.toExifRational(gpsFix.latitude))
+                exifOut.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, if (gpsFix.latitude >= 0) "N" else "S")
+                exifOut.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, GpsLandHelper.toExifRational(gpsFix.longitude))
+                exifOut.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, if (gpsFix.longitude >= 0) "E" else "W")
             }
             exifOut.saveAttributes()
         }
