@@ -710,7 +710,7 @@ object BhulekhApi {
                 is JSONObject -> container.optJSONArray("data")
                 else -> null
             } ?: return emptyList()
-            val skip = listOf("serial", "aadhar", "pan", "device", "id", "flag", "seq")
+            val skip = listOf("serial", "aadhar", "pan", "device", "id", "code", "flag", "seq")
             val result = mutableListOf<String>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
@@ -718,9 +718,7 @@ object BhulekhApi {
                 val keys = o.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
-                    val kl = k.lowercase()
-                    if (skip.any { kl.contains(it) }) continue
-                    if (kl.contains("code") && !kl.contains("bank")) continue
+                    if (skip.any { k.lowercase().contains(it) }) continue
                     val v = o.optString(k).trim()
                     if (v.isNotBlank() && v != "null" && v != "0") parts.add(v)
                 }
