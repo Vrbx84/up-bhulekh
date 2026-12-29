@@ -44,11 +44,17 @@ import java.util.Locale
  * Devanagari shaping is correct everywhere. Text is not selectable.
  */
 // Cell model: a cell is lines; a line is coloured text segments.
-private data class Seg(val text: String, val color: Int = Color.rgb(33, 33, 33), val bold: Boolean = false)
+private data class Seg(
+    val text: String,
+    val color: Int = Color.rgb(33, 33, 33),
+    val bold: Boolean = false,
+    val underline: Boolean = false
+)
 private typealias Line = List<Seg>
 private typealias Cell = List<Line>
 
-private fun line(text: String, bold: Boolean = false): Line = listOf(Seg(text, bold = bold))
+private fun line(text: String, bold: Boolean = false, underline: Boolean = false): Line =
+    listOf(Seg(text, bold = bold, underline = underline))
 
 object OriginalKhatauniPdf {
 
@@ -119,7 +125,7 @@ object OriginalKhatauniPdf {
         // Header
         p.centeredText("उद्धरण खतौनी (अप्रमाणित प्रति)", 15f, bold = true)
         p.rightText(
-            "दिनांक: " + SimpleDateFormat("dd MMMM yyyy hh:mm:ss a", Locale.US).format(Date()),
+            "दिनांक: " + SimpleDateFormat("dd/MM/yyyy hh:mm:ss a", Locale.US).format(Date()),
             9f, color = GREY
         )
         p.infoRow(
@@ -136,7 +142,12 @@ object OriginalKhatauniPdf {
                 "खाता संख्या" to detail.khata
             )
         )
-        p.space(8f)
+        p.space(5f)
+
+        // Official bordered category bar directly above the main table
+        if (detail.landTypes.isNotEmpty()) {
+            p.borderedBar("श्रेणी : ${detail.landTypes.joinToString(" ; ")}")
+        }
 
         // ---- Main table (1)-(9) ----
         val gatas = when {
@@ -176,15 +187,31 @@ object OriginalKhatauniPdf {
             emptyList()
         }
 
-        val commencementCell: Cell = detail.commencement.map { c ->
-            line(
-                listOf(c.designation, c.orderNo, c.orderDate, c.transferDesc)
-                    .filter { it.isNotBlank() }.joinToString(" / ")
-            )
+        val commencementCell: Cell = detail.commencement.flatMapIndexed { i, c ->
+            val lines = mutableListOf<Line>()
+            val prefix = if (detail.commencement.size > 1 || c.orderNo.isNotBlank()) "${i + 1}) " else ""
+            if (c.designation.isNotBlank()) {
+                lines.add(line("$prefix${c.designation.trim()} /"))
+            }
+            if (c.orderNo.isNotBlank()) {
+                val orderPrefix = if (c.designation.isBlank()) prefix else ""
+                lines.add(
+                    buildList {
+                        if (orderPrefix.isNotEmpty()) add(Seg(orderPrefix))
+                        add(Seg("${c.orderNo.trim()} /", color = RED, underline = true))
+                    }
+                )
+            }
+            val tail = listOf(c.orderDate, c.transferDesc)
+                .filter { it.isNotBlank() }.joinToString(" / ")
+            if (tail.isNotEmpty()) {
+                lines.add(line(tail))
+            }
+            lines
         }
         val shareCell: Cell = owners.mapIndexed { i, o ->
             if (o.share.isNotBlank() && o.share != "-") line("${i + 1}) ${o.share}")
-            else line("")
+            else line("${i + 1})")
         }
         val hissaCell: Cell = owners.mapIndexed { i, o ->
             val h = o.hissa.toDoubleOrNull()
@@ -193,7 +220,7 @@ object OriginalKhatauniPdf {
 
         val mainRows = gatas.mapIndexed { gi, gata ->
             val uniqueSegs = if (gata.khasra == record.khasra && detail.uniqueCode.isNotBlank()) {
-                listOf(Seg(gata.khasra), Seg(" (${detail.uniqueCode})", RED))
+                listOf(Seg("${gata.khasra} (${detail.uniqueCode})", RED, underline = true))
             } else {
                 listOf(Seg(gata.khasra))
             }
@@ -242,24 +269,33 @@ object OriginalKhatauniPdf {
         )
 
         // ---- Mutation table (10)-(16) ----
-        p.space(12f)
+        p.space(8f)
         val removed = detail.mutationRemoved
         val added = detail.mutationAdded
         val mutationRowCount = maxOf(removed.size, added.size, 1)
+        val hasAnyMutation = removed.isNotEmpty() || added.isNotEmpty()
+        val gataWithCode = if (detail.uniqueCode.isNotBlank()) {
+            "${record.khasra}\n(${detail.uniqueCode})"
+        } else {
+            record.khasra
+        }
         val mutationRows = (0 until mutationRowCount).map { i ->
             val r = removed.getOrNull(i)
             val a = added.getOrNull(i)
+            val orderNo = r?.orderNo?.ifBlank { a?.orderNo ?: "" } ?: (a?.orderNo ?: "")
+            val rText = r?.let {
+                listOf(it.name, it.father, it.address).filter { s -> s.isNotBlank() }.joinToString(" / ")
+            } ?: ""
+            val aText = a?.let {
+                listOf(it.name, it.father, it.address).filter { s -> s.isNotBlank() }.joinToString(" / ")
+            } ?: ""
             listOf(
-                listOf(line(r?.orderNo?.ifBlank { a?.orderNo ?: "" } ?: (a?.orderNo ?: ""))),
-                if (r != null) listOf(
-                    line(listOf(r.name, r.father, r.address).filter { it.isNotBlank() }.joinToString(" / "))
-                ) else emptyList(),
-                if (r != null) listOf(line(record.khasra)) else emptyList(),
+                if (hasAnyMutation && orderNo.isNotBlank()) listOf(line("${i + 1}) $orderNo")) else emptyList(),
+                if (r != null) listOf(line("${i + 1}.1) ${rText.ifEmpty { "/ /" }}")) else emptyList(),
+                if (r != null) listOf(line(gataWithCode)) else emptyList(),
                 if (r != null && r.hissa.isNotBlank()) listOf(line(r.hissa)) else emptyList(),
-                if (a != null) listOf(
-                    line(listOf(a.name, a.father, a.address).filter { it.isNotBlank() }.joinToString(" / "))
-                ) else emptyList(),
-                if (a != null) listOf(line(record.khasra)) else emptyList(),
+                if (a != null) listOf(line("${i + 1}.1) ${aText.ifEmpty { "/ /" }}")) else emptyList(),
+                if (a != null) listOf(line(gataWithCode)) else emptyList(),
                 if (a != null && a.hissa.isNotBlank()) listOf(line(a.hissa)) else emptyList()
             )
         }
@@ -285,43 +321,53 @@ object OriginalKhatauniPdf {
         )
 
         // ---- Sections (17)-(19) + पूर्व आदेश ----
-        p.space(12f)
+        p.space(8f)
         p.text(
             "(17) भूमि के सम्बन्ध में विचाराधीन राजस्व वाद की कम्प्यूटरीकृत संख्या",
-            10.5f, color = BLUE
+            9.8f, color = BLUE, underline = true
         )
-        detail.pendingCaseTexts.forEach { p.text(it, 9.5f, indentPt = 14f) }
-        p.text("(18) बंधक/बंधक-मुक्त होने की स्थिति", 10.5f, bold = true, spaceBefore = 8f)
+        detail.pendingCaseTexts.forEachIndexed { i, t ->
+            p.text("${i + 1}) $t", 9.0f, indentPt = 12f)
+        }
+        p.text("(18) बंधक/बंधक-मुक्त होने की स्थिति", 9.8f, bold = true, spaceBefore = 4f)
         p.text(
-            "18.1) बंधक होने की स्थिति (संस्था अथवा बैंक का नाम/कोड/बंधक का दिनांक/धनराशि/आवेदन संख्या/खातेदार/पिता-पति-संरक्षक): " +
-                detail.chargeTexts.joinToString("; "),
-            9.5f, indentPt = 14f
+            "(18.1) बंधक होने की स्थिति (संस्था अथवा बैंक का नाम/कोड/बंधक का दिनांक/धनराशि/आवेदन संख्या/खातेदार(पिता-पति-संरक्षक)) :",
+            9.0f, bold = true, spaceBefore = 2f
         )
+        detail.chargeTexts.forEachIndexed { i, t ->
+            p.text("${i + 1}) $t", 8.8f, indentPt = 10f)
+        }
         p.text(
-            "18.2) बंधक-मुक्त होने की स्थिति (संस्था अथवा बैंक का नाम/कोड/बंधक-मुक्त का दिनांक/धनराशि/आवेदन संख्या/खातेदार/पिता-पति-संरक्षक): " +
-                detail.dechargeTexts.joinToString("; "),
-            9.5f, indentPt = 14f
+            "(18.2) बंधक-मुक्त होने की स्थिति (संस्था अथवा बैंक का नाम/कोड/बंधक-मुक्त का दिनांक/धनराशि/आवेदन संख्या/खातेदार(पिता-पति-संरक्षक)) :",
+            9.0f, bold = true, spaceBefore = 2f
         )
-        p.text(
-            "(19) अभ्युक्ति: " + detail.abhyukti.joinToString("; "),
-            10.5f, bold = true, spaceBefore = 8f
-        )
-        p.text("पूर्व आदेशों का विवरण:", 10.5f, bold = true, spaceBefore = 8f)
-        detail.oldOrders.forEach { p.text(it, 9.5f, indentPt = 14f) }
-        if (detail.landTypes.isNotEmpty()) {
-            p.text(
-                "भूमि का प्रकार: " + detail.landTypes.joinToString("; "),
-                9.5f, spaceBefore = 8f
-            )
+        detail.dechargeTexts.forEachIndexed { i, t ->
+            p.text("${i + 1}) $t", 8.8f, indentPt = 10f)
+        }
+        p.text("(19) अभ्युक्ति :", 9.8f, bold = true, spaceBefore = 4f)
+        if (detail.abhyukti.isEmpty()) {
+            p.text("--", 8.8f)
+        } else {
+            detail.abhyukti.forEachIndexed { i, t ->
+                p.text("${i + 1}) $t", 8.8f, indentPt = 6f)
+            }
+        }
+        p.text("पूर्व आदेशों का विवरण :", 9.8f, bold = true, spaceBefore = 4f)
+        if (detail.oldOrders.isEmpty()) {
+            p.text("--", 8.8f)
+        } else {
+            detail.oldOrders.forEachIndexed { i, t ->
+                p.text("${i + 1}) $t", 8.8f, indentPt = 6f)
+            }
         }
 
-        // ---- Footer disclaimer box ----
-        p.space(14f)
+        // ---- Footer disclaimer box (exact 4-line upbhulekh.gov.in footer) ----
+        p.space(8f)
         p.footerBox(
             listOf(
-                "ये अप्रमाणित प्रति है, केवल जानकारी हेतु। पक्की (प्रमाणित) प्रति के लिए CSC/तहसील से लें।",
-                "Disclaimer: उक्त आंकड़े मात्र अवलोकनार्थ हैं। Above content is for information. " +
-                    "The information provided online is updated and no physical visit is required. " +
+                "कृपया उक्त खसरे की प्रस्थिति (भूखंड (गाटा) के वाद ग्रस्त /विक्रय /भू-नक्शा /नामांतरण बही ) हेतु खसरा संख्या पर क्लिक करें।",
+                "Disclaimer: उक्त आँकडे मात्र अवलोकनार्थ हैं, उक्त विवरण अद्यतन है, तहसील कम्प्यूटर केन्द्र एवम सी.एस.सी /लोकवाणी केन्द्र से उद्धरण की प्रमाणित प्रति प्राप्त की जा सकती है।",
+                "Above content is for information. The information provided online is updated and no physical visit is required. " +
                     "For Certified copy, apply through e-district portal/CSC/Tehsil Computer Centre.",
                 "Software Powered By: National Informatics Center, Uttar Pradesh State Unit, Lucknow."
             )
@@ -418,15 +464,21 @@ object OriginalKhatauniPdf {
             y += pt
         }
 
-        private fun paint(sizePt: Float, bold: Boolean = false, color: Int = DARK): TextPaint =
+        private fun paint(
+            sizePt: Float,
+            bold: Boolean = false,
+            color: Int = DARK,
+            underline: Boolean = false
+        ): TextPaint =
             TextPaint().apply {
                 isAntiAlias = true
                 this.color = color
                 textSize = sizePt * SCALE
                 typeface = if (bold) boldTypeface else regularTypeface
+                isUnderlineText = underline
             }
 
-        /** Word-wrap one segment line to [maxWidthPt], keeping colours. */
+        /** Word-wrap one segment line to [maxWidthPt], keeping colours and underline. */
         private fun wrapLine(line: Line, sizePt: Float, maxWidthPt: Float): List<Line> {
             val maxPx = maxWidthPt * SCALE
             // Split into words, each word carrying its segment's style.
@@ -435,7 +487,7 @@ object OriginalKhatauniPdf {
                 seg.text.split("\n").forEachIndexed { pi, para ->
                     if (pi > 0) words.add(Seg("\n"))
                     para.split(" ").filter { it.isNotEmpty() }.forEach { w ->
-                        words.add(Seg(w, seg.color, seg.bold))
+                        words.add(Seg(w, seg.color, seg.bold, seg.underline))
                     }
                 }
             }
@@ -461,8 +513,8 @@ object OriginalKhatauniPdf {
                     if (current.isNotEmpty()) flush()
                     val p = paint(sizePt, w.bold, w.color)
                     val count = p.breakText(w.text, true, maxPx, null).coerceAtLeast(1)
-                    result.add(listOf(Seg(w.text.substring(0, count), w.color, w.bold)))
-                    w = Seg(w.text.substring(count), w.color, w.bold)
+                    result.add(listOf(Seg(w.text.substring(0, count), w.color, w.bold, w.underline)))
+                    w = Seg(w.text.substring(count), w.color, w.bold, w.underline)
                 }
                 val needed = if (current.isEmpty()) width(w) else currentW + spaceW + width(w)
                 if (needed <= maxPx) {
@@ -482,7 +534,7 @@ object OriginalKhatauniPdf {
             var x = xPt
             line.forEachIndexed { i, seg ->
                 if (i > 0) x += paint(sizePt).measureText(" ") / SCALE
-                val p = paint(sizePt, seg.bold, seg.color)
+                val p = paint(sizePt, seg.bold, seg.color, seg.underline)
                 canvas.drawText(seg.text, x * SCALE, baselinePt * SCALE, p)
                 x += p.measureText(seg.text) / SCALE
             }
@@ -494,15 +546,43 @@ object OriginalKhatauniPdf {
             bold: Boolean = false,
             color: Int = DARK,
             spaceBefore: Float = 0f,
-            indentPt: Float = 0f
+            indentPt: Float = 0f,
+            underline: Boolean = false
         ) {
             val lineHeight = sizePt * 1.4f
             y += spaceBefore
-            for (wrapped in wrapLine(listOf(Seg(text, color, bold)), sizePt, CONTENT_W - indentPt)) {
+            for (wrapped in wrapLine(listOf(Seg(text, color, bold, underline)), sizePt, CONTENT_W - indentPt)) {
                 ensure(lineHeight)
                 drawLine(wrapped, MARGIN_PT + indentPt, y + sizePt, sizePt)
                 y += lineHeight
             }
+        }
+
+        /** Single bordered full-width bar (used for official "श्रेणी : 1-क / ..." row). */
+        fun borderedBar(text: String, sizePt: Float = 9.0f) {
+            val lineHeight = sizePt * 1.35f
+            val wrapped = wrapLine(listOf(Seg(text, DARK, bold = true)), sizePt, CONTENT_W - 10f)
+            val h = wrapped.size * lineHeight + 7f
+            ensure(h)
+            val rect = RectF(
+                MARGIN_PT * SCALE, y * SCALE,
+                (PAGE_W_PT - MARGIN_PT) * SCALE, (y + h) * SCALE
+            )
+            canvas.drawRect(rect, Paint().apply { color = Color.WHITE; style = Paint.Style.FILL })
+            canvas.drawRect(
+                rect,
+                Paint().apply {
+                    color = BORDER
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.8f * SCALE
+                }
+            )
+            var ly = y + 3.5f
+            for (wLine in wrapped) {
+                drawLine(wLine, MARGIN_PT + 5f, ly + sizePt, sizePt)
+                ly += lineHeight
+            }
+            y += h
         }
 
         fun centeredText(text: String, sizePt: Float, bold: Boolean = false) {
@@ -552,10 +632,23 @@ object OriginalKhatauniPdf {
             }
             val boxHeight = wrapped.size * lineHeight + 2 * padPt
             ensure(boxHeight)
-            canvas.drawRect(
+            val rect = RectF(
                 MARGIN_PT * SCALE, y * SCALE,
-                (PAGE_W_PT - MARGIN_PT) * SCALE, (y + boxHeight) * SCALE,
-                Paint().apply { color = FOOTER_BG; style = Paint.Style.FILL }
+                (PAGE_W_PT - MARGIN_PT) * SCALE, (y + boxHeight) * SCALE
+            )
+            val r = 6f * SCALE
+            canvas.drawRoundRect(
+                rect, r, r,
+                Paint().apply { color = FOOTER_BG; style = Paint.Style.FILL; isAntiAlias = true }
+            )
+            canvas.drawRoundRect(
+                rect, r, r,
+                Paint().apply {
+                    color = BORDER
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.7f * SCALE
+                    isAntiAlias = true
+                }
             )
             var ly = y + padPt
             for (wrappedLine in wrapped) {
