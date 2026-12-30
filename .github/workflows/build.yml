@@ -164,7 +164,7 @@ jobs:
           SHA-256: ${HASH:0:16}...
           Release: ${URL}"
           curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
-            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            --form-string "chat_id=${TELEGRAM_CHAT_ID}" \
             -F "document=@${APK}" \
-            -F "caption=${CAPTION}" \
-            -F "disable_notification=false"
+            --form-string "caption=${CAPTION}" \
+            --form-string "disable_notification=false"
