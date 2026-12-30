@@ -8,9 +8,14 @@
 [![Latest Release](https://img.shields.io/github/v/release/Vrbx84/up-info-hub?label=Release)](https://github.com/Vrbx84/up-info-hub/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/Vrbx84/up-info-hub/total?label=Total%20Downloads&color=3DDC84)](https://github.com/Vrbx84/up-info-hub/releases)
 [![Latest Downloads](https://img.shields.io/github/downloads/Vrbx84/up-info-hub/latest/total?label=Latest%20Downloads&color=0EA5E9)](https://github.com/Vrbx84/up-info-hub/releases/latest)
-[![Telegram Channel](https://img.shields.io/badge/Telegram-%40up__info__hub-26A5E4?logo=telegram&logoColor=white)](https://t.me/up_info_hub)
 [![Android](https://img.shields.io/badge/Android-API%2024%2B%20(Target%2035)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+<p align="center">
+  <a href="https://t.me/up_info_hub">
+    <img src="https://img.shields.io/badge/Join%20Telegram%20Channel-%40up__info__hub-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" height="42" alt="Join Telegram Channel @up_info_hub" />
+  </a>
+</p>
 
 Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, Vaad, Varasat, Jansunwai/IGRS, Mandi Rate, Kisan Weather, Registry, Circle Rate, GPS Land Camera, PIN Code, Bank IFSC, UP Police & eCourts** — ek hi clean **Liquid Glass** Android app ke andar.
 
