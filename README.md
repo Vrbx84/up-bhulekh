@@ -17,6 +17,10 @@
   </a>
 </p>
 
+<p align="center">
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=up-info-hub"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" alt="Get it on Orion Store" height="48"></a>
+</p>
+
 Uttar Pradesh ki zameen, kisan aur nagrik sewayein — **Khatauni, Bhu-Naksha, Vaad, Varasat, Jansunwai/IGRS, Mandi Rate, Kisan Weather, Registry, Circle Rate, GPS Land Camera, PIN Code, Bank IFSC, UP Police & eCourts** — ek hi clean **Liquid Glass** Android app ke andar.
 
 An unofficial Android app for Uttar Pradesh land records & everyday citizen services — organized into **6 Category Folder Tabs** (3×2 grid) with **106 total cards (`98` unique; 8 shared across tabs)** — **`18` Native / `5` Hybrid / `12` Offline / `59` Web / `12` Chrome Tab** — preserved scroll/tab state, pull-to-refresh everywhere, **Smart On-Demand Cache (50 MB LRU)**, **Quick Access Pins (max 6)**, live connectivity banner, **Global Bilingual Pop-up Search** (Hindi ↔ English), and **zero `CAMERA` permission** GPS Land Camera.
