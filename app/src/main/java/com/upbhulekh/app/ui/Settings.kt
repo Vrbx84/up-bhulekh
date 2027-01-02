@@ -1,5 +1,6 @@
 package com.upbhulekh.app.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -93,9 +94,9 @@ fun SettingsScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         try {
             val json = BackupManager.exportFromDevice(context)
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(json.toByteArray(Charsets.UTF_8))
-            }
+            val out = context.contentResolver.openOutputStream(uri)
+                ?: throw IllegalStateException("फ़ाइल खोलने में समस्या आई।")
+            out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             backupStatus = "बैकअप JSON सफलतापूर्वक सेव हो गया।"
         } catch (_: Exception) {
             backupStatus = "बैकअप सेव नहीं हो सका।"
@@ -107,9 +108,20 @@ fun SettingsScreen(
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
+            val maxBytes = 5 * 1024 * 1024
             val raw = context.contentResolver.openInputStream(uri)?.use { inp ->
-                inp.readBytes().toString(Charsets.UTF_8)
-            }.orEmpty()
+                val bos = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) throw IllegalStateException("बैकअप फ़ाइल बहुत बड़ी है (अधिकतम 5 MB)।")
+                    bos.write(buf, 0, n)
+                }
+                bos.toString("UTF-8")
+            } ?: throw IllegalStateException("फ़ाइल पढ़ी नहीं जा सकी।")
             val summary = BackupManager.importToDevice(context, raw)
             if (summary.themeRestored) {
                 onSelectTheme(loadSavedTheme(context))
@@ -436,7 +448,7 @@ fun SettingsScreen(
                                 updateInfo = info
                                 updateStatus = when {
                                     info == null -> "अपडेट चेक नहीं हो सका।"
-                                    info.buildNumber > currentCode -> "नया अपडेट उपलब्ध: ${info.tagName}"
+                                    currentCode > 0 && info.buildNumber > currentCode -> "नया अपडेट उपलब्ध: ${info.tagName}"
                                     else -> "आप नवीनतम वर्ज़न पर हैं।"
                                 }
                             }
@@ -444,9 +456,10 @@ fun SettingsScreen(
                     ) { Text(if (checking) "जांच..." else "अपडेट चेक करें") }
                     updateStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
                     val latest = updateInfo
-                    if (latest != null && latest.buildNumber > AppStore.currentVersionCode(context)) {
+                    val currentCode = AppStore.currentVersionCode(context)
+                    if (latest != null && currentCode > 0 && latest.buildNumber > currentCode) {
                         TextButton(onClick = {
-                            val url = latest.apkDownloadUrl ?: latest.releaseUrl
+                            val url = latest.apkDownloadUrl?.takeIf { it.isNotBlank() } ?: latest.releaseUrl
                             safeOpenUrl(context, url)
                         }) { Text("APK डाउनलोड करें (${latest.tagName})") }
                     }
@@ -461,7 +474,7 @@ fun SettingsScreen(
             onDismissRequest = { showClearCacheDialog = false },
             title = { Text("कैश साफ़ करें?") },
             text = {
-                Text("यह केवल अस्थायी ऑनलाइन कैश (api_cache) हटाएगा। आपके सेव PDF, पिन ग्राम/खातेदार, मॉनिटर खाते, थीम और GPS फ़ोटो बिल्कुल सुरक्षित रहेंगे।")
+                Text("यह केवल अस्थायी ऑनलाइन कैश (API, मंडी, अधिकारी, सर्कल रेट, रजिस्ट्री कैश) हटाएगा। आपके सेव PDF, पिन ग्राम/खातेदार, मॉनिटर खाते, थीम और GPS फ़ोटो बिल्कुल सुरक्षित रहेंगे।")
             },
             confirmButton = {
                 Button(onClick = {
@@ -469,7 +482,13 @@ fun SettingsScreen(
                     val bhulekhCleared = BhulekhApi.clearCache(context)
                     val mandiCleared = MandiApi.clearCache(context)
                     val officersCleared = OfficerDirectoryApi.clearCache(context)
-                    val totalDeleted = deleted + bhulekhCleared + mandiCleared + officersCleared
+                    val crPrefs = context.getSharedPreferences("circle_rate_cache", Context.MODE_PRIVATE)
+                    val crCount = crPrefs.all.size
+                    crPrefs.edit().clear().apply()
+                    val regPrefs = context.getSharedPreferences("registry_cache", Context.MODE_PRIVATE)
+                    val regCount = regPrefs.all.size
+                    regPrefs.edit().clear().apply()
+                    val totalDeleted = deleted + bhulekhCleared + mandiCleared + officersCleared + crCount + regCount
                     cacheStats = OnDemandCache.stats(context)
                     showClearCacheDialog = false
                     cacheStatus = "$totalDeleted कैश आइटम साफ़ किए गए।"

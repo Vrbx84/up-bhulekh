@@ -87,19 +87,36 @@ object GpsLandHelper {
             else -> "W"
         }
         val absVal = abs(value)
-        val deg = floor(absVal).toInt()
+        var deg = floor(absVal).toInt()
         val minFull = (absVal - deg) * 60.0
-        val min = floor(minFull).toInt()
-        val sec = (minFull - min) * 60.0
+        var min = floor(minFull).toInt()
+        var secTenths = kotlin.math.round((minFull - min) * 600.0).toInt()
+        if (secTenths >= 600) {
+            secTenths = 0
+            min += 1
+        }
+        if (min >= 60) {
+            min = 0
+            deg += 1
+        }
+        val sec = secTenths / 10.0
         return String.format(Locale.US, "%d°%02d'%04.1f\"%s", deg, min, sec, hemisphere)
     }
 
     fun toExifRational(coordinate: Double): String {
         val absVal = abs(coordinate)
-        val deg = floor(absVal).toInt()
+        var deg = floor(absVal).toInt()
         val minFull = (absVal - deg) * 60.0
-        val min = floor(minFull).toInt()
-        val secScaled = ((minFull - min) * 60.0 * 10000.0).toInt()
+        var min = floor(minFull).toInt()
+        var secScaled = kotlin.math.round((minFull - min) * 60.0 * 10000.0).toInt()
+        if (secScaled >= 600000) {
+            secScaled = 0
+            min += 1
+        }
+        if (min >= 60) {
+            min = 0
+            deg += 1
+        }
         return "$deg/1,$min/1,$secScaled/10000"
     }
 

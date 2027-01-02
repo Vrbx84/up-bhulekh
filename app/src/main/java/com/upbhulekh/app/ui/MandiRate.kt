@@ -70,23 +70,29 @@ fun MandiRateScreen(onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<MandiResult?>(MandiApi.loadCache(context, selectedState.english)) }
 
+    var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun loadRates(state: MandiState = selectedState, district: String = districtFilter) {
+        loadJob?.cancel()
         loading = true
         error = null
-        scope.launch {
+        loadJob = scope.launch {
             try {
                 result = MandiApi.fetchRates(
                     context = context,
                     state = state.english,
                     district = district.trim()
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val cached = if (district.isBlank()) MandiApi.loadCache(context, state.english) else null
                 if (cached != null) {
                     result = cached
                     error = "इंटरनेट या सर्वर धीमा है — सेव किया हुआ पुराना डेटा दिखाया जा रहा है।"
                 } else {
-                    error = "मंडी रेट लोड नहीं हो पाए। इंटरनेट चेक करके 'रिफ्रेश' दबाएं।"
+                    val detail = e.message?.takeIf { it.isNotBlank() && it.length < 80 }?.let { " ($it)" }.orEmpty()
+                    error = "मंडी रेट लोड नहीं हो पाए$detail। इंटरनेट चेक करके 'रिफ्रेश' दबाएं।"
                 }
             } finally {
                 loading = false
@@ -95,8 +101,7 @@ fun MandiRateScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(selectedState.english) {
-        val cached = MandiApi.loadCache(context, selectedState.english)
-        if (cached != null) result = cached
+        result = MandiApi.loadCache(context, selectedState.english)
         loadRates(selectedState, districtFilter)
     }
 

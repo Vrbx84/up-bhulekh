@@ -134,7 +134,14 @@ fun GlobalSearchPopup(
     var hasSearched by remember { mutableStateOf(false) }
     var busyKey by remember { mutableStateOf<String?>(null) }
 
-    fun oKey(o: Owner) = "${o.name}\u0001${o.father}"
+    fun oKey(o: Owner) = "${village?.code.orEmpty()}\u0001${o.name}\u0001${o.father}"
+    fun clearLocationCaches() {
+        ownerRowsCache.clear()
+        ownerErrors.clear()
+        expandedKeys.clear()
+        rorCache.clear()
+        loadingOwnerKeys.clear()
+    }
     fun refreshPins() {
         favVillageIds = AppStore.loadFavoriteVillages(context).map { it.id }.toSet()
         favOwnerIds = AppStore.loadFavoriteOwners(context).map { it.id }.toSet()
@@ -161,7 +168,9 @@ fun GlobalSearchPopup(
         scope.launch {
             runCatching {
                 BhulekhApi.rorDetail(d.code, t.code, v.code, r.khata, r.uniqueCode)
-            }.onSuccess { rorCache[rKey] = it }
+            }.onSuccess {
+                if (village?.code == v.code) rorCache[rKey] = it
+            }
         }
     }
 
@@ -177,6 +186,7 @@ fun GlobalSearchPopup(
         scope.launch {
             try {
                 val rows = BhulekhApi.ownerRecords(d.code, v.code, owner.name)
+                if (village?.code != v.code) return@launch
                 ownerRowsCache[key] = rows
                 val seen = mutableSetOf<String>()
                 for (r in rows) {
@@ -184,7 +194,9 @@ fun GlobalSearchPopup(
                     if (!seen.add(rKey) || rorCache.containsKey(rKey)) continue
                     runCatching {
                         BhulekhApi.rorDetail(d.code, t.code, v.code, r.khata, r.uniqueCode)
-                    }.onSuccess { rorCache[rKey] = it }
+                    }.onSuccess {
+                        if (village?.code == v.code) rorCache[rKey] = it
+                    }
                 }
             } catch (_: Exception) {
                 ownerErrors[key] = "विवरण लोड नहीं हुआ।"
@@ -669,7 +681,10 @@ fun GlobalSearchPopup(
                                                         scope.launch {
                                                             val live = det ?: runCatching {
                                                                 BhulekhApi.rorDetail(d.code, t.code, v.code, r.khata, r.uniqueCode)
-                                                            }.getOrNull() ?: return@launch
+                                                            }.getOrNull() ?: run {
+                                                                Toast.makeText(context, "मॉनिटर जोड़ने के लिए खतौनी विवरण लोड नहीं हुआ।", Toast.LENGTH_SHORT).show()
+                                                                return@launch
+                                                            }
                                                             rorCache[rk] = live
                                                             AppStore.addOrUpdateMonitored(context, d, t, v, r.khata, r.uniqueCode, o.name, live)
                                                             refreshPins()
@@ -756,6 +771,7 @@ fun GlobalSearchPopup(
                 tehsils = emptyList(); villages = emptyList()
                 villageOwners = emptyList(); loadedOwnersVillageCode = ""
                 ownerHits = emptyList(); directHits = emptyList(); hasSearched = false; fasli = ""
+                clearLocationCaches()
                 scope.launch {
                     loadingLocation = true; statusText = "तहसील सूची लोड हो रही है..."
                     runCatching { tehsils = BhulekhApi.tehsils(picked.code) }
@@ -775,6 +791,7 @@ fun GlobalSearchPopup(
                 tehsil = picked; village = null; villages = emptyList()
                 villageOwners = emptyList(); loadedOwnersVillageCode = ""
                 ownerHits = emptyList(); directHits = emptyList(); hasSearched = false; fasli = ""
+                clearLocationCaches()
                 scope.launch {
                     loadingLocation = true; statusText = "ग्राम सूची लोड हो रही है..."
                     runCatching { villages = BhulekhApi.villages(d.code, picked.code) }
@@ -794,6 +811,7 @@ fun GlobalSearchPopup(
                 village = picked
                 villageOwners = emptyList(); loadedOwnersVillageCode = ""
                 ownerHits = emptyList(); directHits = emptyList(); hasSearched = false
+                clearLocationCaches()
                 BhulekhApi.prefetchOwners(d.code, picked.code)
                 scope.launch { fasli = BhulekhApi.currentFasli(picked.code, d.code) }
             }

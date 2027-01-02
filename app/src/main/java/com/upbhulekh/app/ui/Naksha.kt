@@ -141,39 +141,58 @@ fun NakshaScreen(
             SelectField(
                 "तहसील (Tehsil)", tehsil?.name ?: "तहसील चुनें",
                 enabled = district != null
-            ) { if (tehsils.isNotEmpty()) picker = "tehsil" }
+            ) {
+                if (tehsils.isNotEmpty()) picker = "tehsil"
+                else if (!loading) district?.let { d ->
+                    run("तहसील सूची लोड हो रही है...") {
+                        tehsils = session.levelValues(2, d.code); picker = "tehsil"
+                    }
+                }
+            }
             SelectField(
                 "ग्राम (Gram)", village?.name ?: "ग्राम चुनें",
                 enabled = tehsil != null
-            ) { if (villages.isNotEmpty()) picker = "village" }
+            ) {
+                if (villages.isNotEmpty()) picker = "village"
+                else if (!loading) {
+                    val d = district; val t = tehsil
+                    if (d != null && t != null) run("ग्राम सूची लोड हो रही है...") {
+                        villages = session.levelValues(3, "${d.code},${t.code}"); picker = "village"
+                    }
+                }
+            }
             OutlinedTextField(
                 value = gataNo, onValueChange = { gataNo = it },
                 label = { Text("गाटा संख्या") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                 modifier = Modifier.fillMaxWidth()
             )
+            var lastSearchedGata by remember { mutableStateOf("") }
             Button(
                 onClick = {
                     val d = district; val t = tehsil; val v = village
                     if (d == null || t == null || v == null) return@Button
                     val gisCode = d.code + t.code + v.code
+                    val queryGata = gataNo.trim()
                     plotInfo = null; mapImage = null; searched = false
                     run("नक्शा लोड हो रहा है...") {
                         // Info first (fast text), then the map image; a
                         // missing image should not hide the info.
-                        plotInfo = runCatching {
-                            session.plotInfo(gisCode, gataNo)
-                        }.getOrNull()
-                        val base64 = runCatching {
-                            session.plotImageBase64(gisCode, gataNo)
-                        }.getOrNull()
+                        val infoRes = runCatching { session.plotInfo(gisCode, queryGata) }
+                        val imgRes = runCatching { session.plotImageBase64(gisCode, queryGata) }
+                        plotInfo = infoRes.getOrNull()
+                        val base64 = imgRes.getOrNull()
                         mapImage = base64?.let {
                             runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull()
                         }
+                        lastSearchedGata = queryGata
                         searched = true
                         if (plotInfo.isNullOrBlank() && mapImage == null) {
-                            error = "इस गाटे का नक्शा/जानकारी नहीं मिली। गाटा संख्या " +
-                                "जांचकर फिर कोशिश करें।"
+                            error = if (infoRes.isFailure && imgRes.isFailure) {
+                                "भू-नक्शा सर्वर से संपर्क नहीं हो पाया। कृपया कुछ देर बाद फिर कोशिश करें।"
+                            } else {
+                                "इस गाटे का नक्शा/जानकारी नहीं मिली। गाटा संख्या जांचकर फिर कोशिश करें।"
+                            }
                         }
                     }
                 },
@@ -192,11 +211,11 @@ fun NakshaScreen(
             }
 
             val bitmap = remember(mapImage) {
-                mapImage?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                mapImage?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
             }
             if (bitmap != null) {
                 Text(
-                    "गाटा $gataNo का नक्शा — ${village?.name ?: ""}",
+                    "गाटा ${lastSearchedGata.ifBlank { gataNo }} का नक्शा — ${village?.name ?: ""}",
                     fontSize = 17.sp, fontWeight = FontWeight.Bold
                 )
                 GlassCard(Modifier.fillMaxWidth()) {

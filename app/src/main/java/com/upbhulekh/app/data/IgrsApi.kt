@@ -199,15 +199,27 @@ object IgrsApi {
             client.newCall(builder.build()).execute().use { response ->
                 val sid = response.headers("Set-Cookie")
                     .firstNotNullOfOrNull { header ->
-                        Regex("JSESSIONID=([A-Za-z0-9]+)").find(header)?.groupValues?.get(1)
+                        Regex("JSESSIONID=([A-Za-z0-9._-]+)").find(header)?.groupValues?.get(1)
                     }
                 return Resp(response.code, response.body?.bytes() ?: ByteArray(0), sid)
             }
         }
 
         private fun extractToken(html: String) {
-            Regex("""name="token"\s+value="([^"]+)"""").find(html)?.groupValues?.get(1)
-                ?.let { token = it }
+            val found = Regex("""name=["']token["'][^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.get(1)
+                ?: Regex("""value=["']([^"']+)["'][^>]*name=["']token["']""", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.get(1)
+            if (!found.isNullOrBlank()) token = found
+        }
+
+        private fun isLikelyImage(bytes: ByteArray): Boolean {
+            if (bytes.size < 16) return false
+            val isJpeg = (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xD8
+            val isPng = (bytes[0].toInt() and 0xFF) == 0x89 && bytes[1].toInt() == 0x50
+            val isGif = bytes[0].toInt() == 0x47 && bytes[1].toInt() == 0x49
+            val isBmp = bytes[0].toInt() == 0x42 && bytes[1].toInt() == 0x4D
+            return isJpeg || isPng || isGif || isBmp
         }
 
         /**
@@ -223,11 +235,12 @@ object IgrsApi {
                 try {
                     val resp = block()
                     last = resp
-                    if (resp.code in 200..299 && resp.responseSid == pinnedSid &&
-                        resp.body.isNotEmpty()
-                    ) {
+                    val sameOrUnchanged = resp.responseSid == null || resp.responseSid == pinnedSid
+                    if (resp.code in 200..299 && sameOrUnchanged && resp.body.isNotEmpty()) {
                         return resp
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     if (attempt == tries - 1 && last == null) throw e
                 }
@@ -251,6 +264,8 @@ object IgrsApi {
                                 extractToken(resp.text)
                                 if (!needToken || token.isNotEmpty()) done = true
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             // retry
                         }
@@ -263,7 +278,7 @@ object IgrsApi {
 
         private suspend fun fetchCaptchaImage(): ByteArray {
             val resp = untilSameNode { request("/CaptchaImageAction") }
-            if (resp.code !in 200..299 || resp.body.isEmpty()) {
+            if (resp.code !in 200..299 || !isLikelyImage(resp.body)) {
                 throw IllegalStateException("Captcha nahi mila (HTTP ${resp.code})")
             }
             // If we never reached the pinned node, the captcha lives

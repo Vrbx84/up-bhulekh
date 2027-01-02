@@ -3,4 +3,5 @@
     <!-- App-specific Downloads dir (Android 9 and below PDF fallback) -->
     <external-files-path name="downloads" path="Download/" />
     <files-path name="internal" path="." />
+    <cache-path name="ncert_pdfs" path="ncert_pdfs/" />
 </paths>

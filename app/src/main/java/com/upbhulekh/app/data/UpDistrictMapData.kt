@@ -83,8 +83,8 @@ object UpDistrictMapData {
 
             // Use largest outer ring bounding box center for clean label placement
             val mainRing = validRings.maxByOrNull { it.size }!!
-            val cLon = mainRing.map { it.lon }.average()
-            val cLat = mainRing.map { it.lat }.average()
+            val cLon = (mainRing.minOf { it.lon } + mainRing.maxOf { it.lon }) / 2.0
+            val cLat = (mainRing.minOf { it.lat } + mainRing.maxOf { it.lat }) / 2.0
 
             shapes.add(
                 DistrictShape(

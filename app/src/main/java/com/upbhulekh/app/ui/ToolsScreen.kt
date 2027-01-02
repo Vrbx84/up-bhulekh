@@ -27,9 +27,12 @@ import androidx.compose.ui.unit.sp
 import com.upbhulekh.app.data.AreaConverter
 import com.upbhulekh.app.ui.theme.GlassCard
 
+private fun fmtArea(v: Double): String =
+    String.format(java.util.Locale.US, "%.4f", v).trimEnd('0').trimEnd('.')
+
 @Composable
 internal fun ToolsScreen(onBack: () -> Unit) {
-    var hectare by remember { mutableStateOf("") }
+    var hectare by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val value = AreaConverter.parseHectare(hectare)
     val converted = value?.let { AreaConverter.convert(it) }
     Scaffold(
@@ -51,11 +54,11 @@ internal fun ToolsScreen(onBack: () -> Unit) {
             if (converted != null) {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${converted.hectares} हेक्टेयर =", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text("${converted.sqMeters} वर्ग मीटर", fontSize = 16.sp)
-                        Text("${converted.acres} एकड़", fontSize = 16.sp)
-                        Text("लगभग ${converted.bigha} बीघा (UP, क्षेत्र अनुसार बदल सकता है)", fontSize = 16.sp)
-                        Text("${converted.sqFeet} वर्ग फुट", fontSize = 16.sp)
+                        Text("${fmtArea(converted.hectares)} हेक्टेयर =", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("${fmtArea(converted.sqMeters)} वर्ग मीटर", fontSize = 16.sp)
+                        Text("${fmtArea(converted.acres)} एकड़", fontSize = 16.sp)
+                        Text("लगभग ${fmtArea(converted.bigha)} बीघा (UP, क्षेत्र अनुसार बदल सकता है)", fontSize = 16.sp)
+                        Text("${fmtArea(converted.sqFeet)} वर्ग फुट", fontSize = 16.sp)
                     }
                 }
             }

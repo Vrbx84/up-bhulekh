@@ -74,15 +74,45 @@ fun NcertScreen(
                 val uri = withContext(Dispatchers.IO) {
                     val dir = File(context.cacheDir, "ncert_pdfs").apply { mkdirs() }
                     val file = File(dir, fileName)
-                    if (!file.exists() || file.length() < 1000L) {
+                    val cachedValid = file.exists() && file.length() >= 1000L && runCatching {
+                        file.inputStream().use { inp ->
+                            val hdr = ByteArray(4)
+                            inp.read(hdr) == 4 &&
+                                hdr[0] == '%'.code.toByte() &&
+                                hdr[1] == 'P'.code.toByte() &&
+                                hdr[2] == 'D'.code.toByte() &&
+                                hdr[3] == 'F'.code.toByte()
+                        }
+                    }.getOrDefault(false)
+                    if (!cachedValid) {
+                        if (file.exists()) file.delete()
                         val req = Request.Builder().url(pdfUrl).header("User-Agent", "UPInfoHub/1.12").build()
                         SharedHttp.base.newCall(req).execute().use { resp ->
                             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-                            val bytes = resp.body?.bytes() ?: ByteArray(0)
-                            if (bytes.size < 4 || bytes[0] != '%'.code.toByte() || bytes[1] != 'P'.code.toByte()) {
-                                throw IllegalStateException("PDF फ़ॉर्मैट अमान्य")
+                            val body = resp.body ?: throw IllegalStateException("PDF खाली है")
+                            val tmp = File(dir, "$fileName.tmp")
+                            try {
+                                body.byteStream().use { inp ->
+                                    val hdr = ByteArray(4)
+                                    val n = inp.read(hdr)
+                                    if (n < 4 || hdr[0] != '%'.code.toByte() || hdr[1] != 'P'.code.toByte() ||
+                                        hdr[2] != 'D'.code.toByte() || hdr[3] != 'F'.code.toByte()
+                                    ) {
+                                        throw IllegalStateException("PDF फ़ॉर्मैट अमान्य")
+                                    }
+                                    tmp.outputStream().use { out ->
+                                        out.write(hdr, 0, n)
+                                        inp.copyTo(out)
+                                    }
+                                }
+                                if (!tmp.renameTo(file)) {
+                                    tmp.copyTo(file, overwrite = true)
+                                    tmp.delete()
+                                }
+                            } catch (e: Exception) {
+                                tmp.delete()
+                                throw e
                             }
-                            file.writeBytes(bytes)
                         }
                     }
                     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -228,7 +258,9 @@ fun NcertScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            for (ch in 1..book.endChapter) {
+                            val chStart = book.startChapter.coerceAtLeast(0)
+                            val chRange = if (chStart <= book.endChapter) chStart..book.endChapter else 1..book.endChapter
+                            for (ch in chRange) {
                                 val chUrl = book.chapterPdfUrl(ch)
                                 Button(
                                     enabled = downloadingUrl == null,

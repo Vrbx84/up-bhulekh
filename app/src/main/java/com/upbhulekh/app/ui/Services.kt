@@ -458,21 +458,28 @@ fun CircleRateScreen(
     var captchaImage by remember { mutableStateOf<ByteArray?>(null) }
     var captcha by remember { mutableStateOf("") }
 
+    var captchaJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     // Captcha is fetched after district+SRO are chosen, in a session
     // primed the way the portal primes it (district AJAX call first).
-    fun refreshCaptcha() {
+    fun refreshCaptcha(preserveError: Boolean = false) {
+        captchaJob?.cancel()
         val d = district
         captcha = ""
         captchaImage = null
         session = null
         if (d == null || sro == null) return
-        scope.launch {
+        captchaJob = scope.launch {
             try {
                 val s = com.upbhulekh.app.data.IgrsApi.circleRateSession()
                 captchaImage = s.startCircleRate(d.code)
                 session = s
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = "कैप्चा नहीं मिला। 'नया कैप्चा' दबाकर फिर कोशिश करें।"
+                if (!preserveError || error.isNullOrBlank()) {
+                    error = "कैप्चा नहीं मिला। 'नया कैप्चा' दबाकर फिर कोशिश करें।"
+                }
             }
         }
     }
@@ -490,7 +497,23 @@ fun CircleRateScreen(
             SelectField("जिला (Jila)", district?.hindi ?: "जिला चुनें") { picker = "district" }
             SelectField(
                 "SRO चुनें", sro?.name ?: "SRO चुनें", enabled = district != null
-            ) { if (sros.isNotEmpty()) picker = "sro" }
+            ) {
+                if (sros.isNotEmpty()) picker = "sro"
+                else if (!loading) district?.let { d ->
+                    loading = true; error = null
+                    scope.launch {
+                        try {
+                            sros = com.upbhulekh.app.data.IgrsApi.sroList(d.code)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            error = "SRO सूची नहीं मिली। फिर से कोशिश करें।"
+                        } finally {
+                            loading = false
+                        }
+                    }
+                }
+            }
             if (sro == null) {
                 Text("पहले जिला और SRO चुनें — फिर कैप्चा आएगा।", fontSize = 15.sp)
             } else {
@@ -504,19 +527,21 @@ fun CircleRateScreen(
                 onClick = {
                     val d = district; val s = sro; val sess = session
                     if (d == null || s == null || sess == null) return@Button
-                    loading = true; error = null; docs = null
+                    loading = true; error = null
                     scope.launch {
                         try {
                             val found = sess.circleRateDocs(d.code, s.code, captcha)
-                            docs = found
                             if (found.isNotEmpty()) {
+                                docs = found
                                 cachedAt = null
                                 saveRateCache(context, "${d.code}|${s.code}", found)
-                            }
-                            if (found.isEmpty()) {
+                            } else {
+                                docs = found
                                 error = "सूची के PDF लिंक नहीं मिले। नीचे वाले बटन से " +
                                     "पोर्टल पेज खोलकर देखें।"
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: com.upbhulekh.app.data.CaptchaWrongException) {
                             error = "कैप्चा गलत हो गया। नया कैप्चा डालकर फिर देखें।"
                         } catch (e: com.upbhulekh.app.data.PortalServerException) {
@@ -527,7 +552,7 @@ fun CircleRateScreen(
                             error = "डेटा नहीं मिला। सर्वर धीमा है, फिर से कोशिश करें।"
                         } finally {
                             loading = false
-                            refreshCaptcha()
+                            refreshCaptcha(preserveError = true)
                         }
                     }
                 },
@@ -569,11 +594,15 @@ fun CircleRateScreen(
                                                 val (bytes, fileName) =
                                                     com.upbhulekh.app.data.IgrsApi
                                                         .downloadRateDoc(doc)
-                                                val uri = KhatauniPdf.saveToDownloads(
-                                                    context, fileName
-                                                ) { out -> out.write(bytes) }
+                                                val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                    KhatauniPdf.saveToDownloads(
+                                                        context, fileName
+                                                    ) { out -> out.write(bytes) }
+                                                }
                                                 if (onOpenPdf != null) onOpenPdf(doc.label, uri)
                                                 else KhatauniPdf.openPdf(context, uri)
+                                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                                throw e
                                             } catch (e: Exception) {
                                                 error = "PDF डाउनलोड नहीं हो पाया। " +
                                                     "सर्वर धीमा है, फिर से कोशिश करें।"

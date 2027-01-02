@@ -185,7 +185,10 @@ fun GpsLandCameraScreen(onBack: () -> Unit) {
         val place = withTimeoutOrNull(3_500L) {
             reverseGeocode(context, loc.latitude, loc.longitude)
         }
-        addressText = place?.fullAddress.orEmpty()
+        val nextAddr = place?.fullAddress
+        if (!nextAddr.isNullOrBlank()) {
+            addressText = nextAddr
+        }
         if (village.isBlank() && !place?.localitySuggestion.isNullOrBlank()) {
             village = place!!.localitySuggestion!!
         }
@@ -1093,24 +1096,35 @@ private fun stampAndSavePhoto(
         var y = cardTop + pad + titleSize
         canvas.drawText("UP Info Hub • GPS भूमि रिकॉर्ड", pad * 1.6f, y, titlePaint)
         y += lineGap * 1.05f
+        val maxTextW = (wrk.width - pad * 3.2f).coerceAtLeast(100f)
+        val measurePaint = android.text.TextPaint(textPaint)
         for (line in lines) {
-            canvas.drawText(line, pad * 1.6f, y, textPaint)
+            val fit = android.text.TextUtils.ellipsize(
+                line, measurePaint, maxTextW, android.text.TextUtils.TruncateAt.END
+            ).toString()
+            canvas.drawText(fit, pad * 1.6f, y, textPaint)
             y += lineGap
         }
 
-        val outName = "GPS_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
-        val outFile = File(gpsPhotosDir(context), outName)
-        FileOutputStream(outFile).use { out ->
+        val dir = gpsPhotosDir(context)
+        val stampDate = Date(gpsFix?.timeMs?.takeIf { it > 0L } ?: System.currentTimeMillis())
+        val outName = "GPS_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.jpg"
+        val outFile = File(dir, outName)
+        val tmpFile = File(dir, "$outName.tmp")
+        FileOutputStream(tmpFile).use { out ->
             wrk.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        }
+        if (!tmpFile.renameTo(outFile)) {
+            tmpFile.copyTo(outFile, overwrite = true)
+            tmpFile.delete()
         }
 
         // Write EXIF GPS metadata tags
         runCatching {
             val exifOut = ExifInterface(outFile.absolutePath)
-            exifOut.setAttribute(
-                ExifInterface.TAG_DATETIME,
-                SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date())
-            )
+            val exifTime = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(stampDate)
+            exifOut.setAttribute(ExifInterface.TAG_DATETIME, exifTime)
+            exifOut.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, exifTime)
             if (gpsFix != null && GpsLandHelper.isValidCoordinate(gpsFix.latitude, gpsFix.longitude)) {
                 exifOut.setAttribute(ExifInterface.TAG_GPS_LATITUDE, GpsLandHelper.toExifRational(gpsFix.latitude))
                 exifOut.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, if (gpsFix.latitude >= 0) "N" else "S")

@@ -65,8 +65,11 @@ fun EcourtsScreen(
         if (cnr.length == 16) EcourtsApi.loadCachedByCnr(cnr) else null
     }
 
+    var captchaJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun loadCaptcha(freshSession: Boolean) {
-        scope.launch {
+        captchaJob?.cancel()
+        captchaJob = scope.launch {
             loading = true
             loadingText = "eCourts कैप्चा लोड हो रहा है..."
             error = null
@@ -77,6 +80,8 @@ fun EcourtsScreen(
                 } else {
                     session.refreshCaptcha()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = "कैप्चा लोड नहीं हुआ: ${e.message ?: "कृपया वेबसाइट पर खोलें।"}"
             } finally {
@@ -117,7 +122,7 @@ fun EcourtsScreen(
                     CaptchaField(
                         imageBytes = captchaBytes,
                         value = captchaText,
-                        onValueChange = { captchaText = it.take(6) },
+                        onValueChange = { captchaText = it.take(8) },
                         onRefresh = { loadCaptcha(freshSession = false) }
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,12 +140,18 @@ fun EcourtsScreen(
                                         result = res
                                         captchaText = ""
                                         if (freshCap != null) captchaBytes = freshCap
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
                                     } catch (e: EcourtsCaptchaException) {
                                         error = e.message
-                                        loadCaptcha(freshSession = false)
+                                        captchaText = ""
+                                        runCatching { session.refreshCaptcha() }
+                                            .onSuccess { captchaBytes = it }
                                     } catch (e: Exception) {
                                         error = e.message ?: "डेटा लोड नहीं हुआ। कृपया वेबसाइट पर देखें।"
-                                        loadCaptcha(freshSession = true)
+                                        captchaText = ""
+                                        runCatching { session.startAndLoadCaptcha() }
+                                            .onSuccess { captchaBytes = it }
                                     } finally {
                                         loading = false
                                     }

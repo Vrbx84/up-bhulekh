@@ -44,16 +44,20 @@ class HindiTtsController(
 @Composable
 fun rememberHindiTts(): HindiTtsController {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     var ready by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
     var hindiMissingWarned by remember { mutableStateOf(false) }
     var ttsRef by remember { mutableStateOf<TextToSpeech?>(null) }
+    var activeUtteranceId by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(context) {
+    DisposableEffect(appContext) {
         val mainHandler = Handler(Looper.getMainLooper())
+        var disposed = false
         var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
+        engine = TextToSpeech(appContext) { status ->
             mainHandler.post {
+                if (disposed) return@post
                 if (status == TextToSpeech.SUCCESS) {
                     val active = engine ?: return@post
                     val hiRes = active.setLanguage(Locale("hi", "IN"))
@@ -62,7 +66,7 @@ fun rememberHindiTts(): HindiTtsController {
                         if (!hindiMissingWarned) {
                             hindiMissingWarned = true
                             Toast.makeText(
-                                context,
+                                appContext,
                                 "हिंदी आवाज़ पैक उपलब्ध नहीं है — डिफ़ॉल्ट आवाज़ उपयोग होगी। (Settings → Speech में हिंदी जोड़ें)",
                                 Toast.LENGTH_LONG
                             ).show()
@@ -71,16 +75,40 @@ fun rememberHindiTts(): HindiTtsController {
                     active.setSpeechRate(0.95f)
                     active.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {
-                            mainHandler.post { speaking = true }
+                            mainHandler.post {
+                                if (!disposed && utteranceId == activeUtteranceId) speaking = true
+                            }
                         }
 
                         override fun onDone(utteranceId: String?) {
-                            mainHandler.post { speaking = false }
+                            mainHandler.post {
+                                if (!disposed && utteranceId == activeUtteranceId) speaking = false
+                            }
+                        }
+
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                            mainHandler.post {
+                                if (!disposed && (utteranceId == null || utteranceId == activeUtteranceId)) {
+                                    speaking = false
+                                }
+                            }
                         }
 
                         @Deprecated("Deprecated in Java")
                         override fun onError(utteranceId: String?) {
-                            mainHandler.post { speaking = false }
+                            mainHandler.post {
+                                if (!disposed && (utteranceId == null || utteranceId == activeUtteranceId)) {
+                                    speaking = false
+                                }
+                            }
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            mainHandler.post {
+                                if (!disposed && (utteranceId == null || utteranceId == activeUtteranceId)) {
+                                    speaking = false
+                                }
+                            }
                         }
                     })
                     ready = true
@@ -91,7 +119,10 @@ fun rememberHindiTts(): HindiTtsController {
         }
         ttsRef = engine
         onDispose {
+            disposed = true
+            mainHandler.removeCallbacksAndMessages(null)
             speaking = false
+            activeUtteranceId = null
             runCatching {
                 engine?.stop()
                 engine?.shutdown()
@@ -107,7 +138,7 @@ fun rememberHindiTts(): HindiTtsController {
                 val engine = ttsRef
                 if (text.isEmpty() || engine == null || !ready) {
                     Toast.makeText(
-                        context,
+                        appContext,
                         "आवाज़ इंजन अभी तैयार नहीं है। कृपया थोड़ा रुककर पुनः दबाएं।",
                         Toast.LENGTH_SHORT
                     ).show()
@@ -117,21 +148,25 @@ fun rememberHindiTts(): HindiTtsController {
                         .replace("|", ", ")
                         .replace(Regex("[☀️🌤️☁️🌫️🌦️🌧️❄️⛈️🔊✓→←↗]"), "")
                         .take(3500)
+                    val uid = "tts-${UUID.randomUUID()}"
+                    activeUtteranceId = uid
                     val res = engine.speak(
                         clean,
                         TextToSpeech.QUEUE_FLUSH,
                         null,
-                        "tts-${UUID.randomUUID()}"
+                        uid
                     )
                     if (res == TextToSpeech.ERROR) {
+                        if (activeUtteranceId == uid) activeUtteranceId = null
                         speaking = false
-                        Toast.makeText(context, "पढ़कर सुनाना संभव नहीं हो सका।", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(appContext, "पढ़कर सुनाना संभव नहीं हो सका।", Toast.LENGTH_SHORT).show()
                     } else {
                         speaking = true
                     }
                 }
             },
             stopAction = {
+                activeUtteranceId = null
                 runCatching { ttsRef?.stop() }
                 speaking = false
             },

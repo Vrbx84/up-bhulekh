@@ -64,7 +64,9 @@ import androidx.core.content.FileProvider
 import com.upbhulekh.app.ui.theme.GlassBannerSurface
 import com.upbhulekh.app.ui.theme.GlassCard
 import com.upbhulekh.app.ui.theme.LocalGlassPalette
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -84,11 +86,20 @@ fun PdfViewerScreen(
 ) {
     val context = LocalContext.current
     val uri = remember(uriString) {
-        if (uriString.startsWith("/")) {
-            val f = File(uriString)
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
-        } else {
-            Uri.parse(uriString)
+        try {
+            when {
+                uriString.startsWith("/") ->
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(uriString))
+                uriString.startsWith("file://") -> {
+                    val path = Uri.parse(uriString).path
+                    if (!path.isNullOrBlank()) {
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
+                    } else null
+                }
+                else -> Uri.parse(uriString)
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -100,22 +111,28 @@ fun PdfViewerScreen(
     val renderMutex = remember(uriString) { Mutex() }
 
     val listState = rememberLazyListState()
-    val currentPage by remember {
+    val currentPage by remember(pageCount) {
         derivedStateOf {
             if (pageCount == 0) 0 else (listState.firstVisibleItemIndex + 1).coerceIn(1, pageCount)
         }
     }
 
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
+    var scale by remember(uriString) { mutableFloatStateOf(1f) }
+    var offsetX by remember(uriString) { mutableFloatStateOf(0f) }
+    var offsetY by remember(uriString) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(uriString) {
         opening = true
         errorMsg = null
+        val safeUri = uri
+        if (safeUri == null) {
+            errorMsg = "यह PDF पथ ऐप के अंदर नहीं खुल सका। कृपया बाहरी PDF ऐप में खोलें।"
+            opening = false
+            return@LaunchedEffect
+        }
         try {
             val (fd, r) = withContext(Dispatchers.IO) {
-                val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+                val descriptor = context.contentResolver.openFileDescriptor(safeUri, "r")
                     ?: throw IllegalStateException("फ़ाइल खोली नहीं जा सकी।")
                 val pdfRenderer = try {
                     PdfRenderer(descriptor)
@@ -131,6 +148,9 @@ fun PdfViewerScreen(
             pfd = fd
             renderer = r
             pageCount = r.pageCount
+            if (r.pageCount == 0) {
+                errorMsg = "इस PDF में कोई पृष्ठ नहीं है।"
+            }
         } catch (e: SecurityException) {
             errorMsg = e.message ?: "पासवर्ड सुरक्षित PDF — बाहरी ऐप में खोलें।"
         } catch (e: Exception) {
@@ -142,23 +162,26 @@ fun PdfViewerScreen(
 
     DisposableEffect(uriString) {
         onDispose {
-            try {
-                renderer?.close()
-            } catch (_: Exception) {
-            }
-            try {
-                pfd?.close()
-            } catch (_: Exception) {
-            }
+            val r = renderer
+            val d = pfd
             renderer = null
             pfd = null
+            if (r != null || d != null) {
+                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                    renderMutex.withLock {
+                        try { r?.close() } catch (_: Exception) {}
+                        try { d?.close() } catch (_: Exception) {}
+                    }
+                }
+            }
         }
     }
 
     fun shareCurrentPdf() {
+        val safeUri = uri ?: return
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_STREAM, safeUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         safeStartActivity(
@@ -208,13 +231,15 @@ fun PdfViewerScreen(
                     }
                     TextButton(
                         onClick = { shareCurrentPdf() },
+                        enabled = uri != null,
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         modifier = Modifier.semantics { contentDescription = "PDF शेयर करें" }
                     ) {
                         Text("शेयर", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
                     }
                     IconButton(
-                        onClick = { KhatauniPdf.openPdf(context, uri) },
+                        onClick = { uri?.let { KhatauniPdf.openPdf(context, it) } },
+                        enabled = uri != null,
                         modifier = Modifier.size(40.dp).semantics { contentDescription = "बाहरी PDF ऐप में खोलें" }
                     ) {
                         Text("↗", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = g.bannerContent)
@@ -254,8 +279,10 @@ fun PdfViewerScreen(
                         ) {
                             Text(errorMsg!!, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { KhatauniPdf.openPdf(context, uri) }) {
-                                    Text("External App में खोलें")
+                                if (uri != null) {
+                                    Button(onClick = { KhatauniPdf.openPdf(context, uri) }) {
+                                        Text("External App में खोलें")
+                                    }
                                 }
                                 OutlinedButton(onClick = onBack) {
                                     Text("वापस जाएं")
@@ -340,10 +367,11 @@ private fun PdfPageTile(
             try {
                 mutex.withLock {
                     renderer.openPage(pageIndex).use { page ->
-                        val maxWidth = 1440
-                        val targetW = if (page.width > 0) maxWidth else 1080
-                        val ratio = page.height.toFloat() / page.width.coerceAtLeast(1).toFloat()
-                        val targetH = (targetW * ratio).roundToInt().coerceIn(200, 2400)
+                        val pw = page.width.coerceAtLeast(1).toFloat()
+                        val ph = page.height.coerceAtLeast(1).toFloat()
+                        val scaleFactor = minOf(1440f / pw, 2400f / ph).coerceAtLeast(0.1f)
+                        val targetW = (pw * scaleFactor).roundToInt().coerceAtLeast(100)
+                        val targetH = (ph * scaleFactor).roundToInt().coerceAtLeast(100)
                         val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
                         Canvas(bmp).drawColor(AndroidColor.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -363,7 +391,6 @@ private fun PdfPageTile(
 
     DisposableEffect(renderer, pageIndex) {
         onDispose {
-            bitmap?.recycle()
             bitmap = null
         }
     }

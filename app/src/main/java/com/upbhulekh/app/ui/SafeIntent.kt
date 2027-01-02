@@ -13,8 +13,14 @@ import android.widget.Toast
 fun isSafeHttpUrl(url: String?): Boolean {
     val trimmed = url?.trim().orEmpty()
     if (trimmed.isEmpty()) return false
-    val lower = trimmed.lowercase()
-    return lower.startsWith("https://") || lower.startsWith("http://")
+    val lower = trimmed.lowercase(java.util.Locale.ROOT)
+    val rest = when {
+        lower.startsWith("https://") -> trimmed.substring(8)
+        lower.startsWith("http://") -> trimmed.substring(7)
+        else -> return false
+    }
+    val host = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+    return host.isNotEmpty() && host.none { it.isWhitespace() }
 }
 
 /**
@@ -59,7 +65,7 @@ fun safeDial(context: Context, number: String): Boolean {
     if (clean.isEmpty()) return false
     return safeStartActivity(
         context,
-        Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean")),
+        Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null)),
         "कॉल करने के लिए डायलर ऐप नहीं मिला।"
     )
 }

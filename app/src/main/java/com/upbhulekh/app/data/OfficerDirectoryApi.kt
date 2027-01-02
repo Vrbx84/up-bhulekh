@@ -64,9 +64,7 @@ object OfficerDirectoryApi {
         withContext(Dispatchers.IO) {
             val slug = districtSlug(district)
             val urls = candidateUrls(slug)
-            var lastUrl = urls.first()
             for (url in urls) {
-                lastUrl = url
                 val html = tryFetch(url) ?: continue
                 val officers = parseDirectoryHtml(html)
                 if (officers.isNotEmpty()) {
@@ -81,7 +79,7 @@ object OfficerDirectoryApi {
             }
             OfficerDirectoryResult(
                 districtSlug = slug,
-                sourceUrl = lastUrl,
+                sourceUrl = urls.first(),
                 officers = emptyList(),
                 fetchedAtMs = System.currentTimeMillis(),
                 fromCache = false
@@ -133,8 +131,8 @@ object OfficerDirectoryApi {
                 it.contains("name") || it.contains("officer") || it.contains("नाम") || it.contains("अधिकारी")
             }
             val desigCol = headers.indexOfFirst {
-                it.contains("designation") || it.contains("post") || it.contains("पद")
-            }
+                (it.contains("designation") || it.contains("post") || it.contains("पद"))
+            }.let { if (it == nameCol) -1 else it }
             val addrCol = headers.indexOfFirst {
                 it.contains("address") || it.contains("office") || it.contains("पता") || it.contains("कार्यालय")
             }

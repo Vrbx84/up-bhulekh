@@ -25,7 +25,7 @@ object JansunwaiApi {
 
     class Session {
         private val cookies = mutableMapOf<String, String>()
-        private var randomKey: String = ""
+        @Volatile private var randomKey: String = ""
 
         private val client = SharedHttp.client(
             connectTimeoutSec = 15,
@@ -34,17 +34,23 @@ object JansunwaiApi {
         )
 
         private fun saveCookies(headers: List<String>) {
-            for (h in headers) {
-                val part = h.substringBefore(';').trim()
-                val eq = part.indexOf('=')
-                if (eq > 0) {
-                    cookies[part.substring(0, eq).trim()] = part.substring(eq + 1).trim()
+            synchronized(cookies) {
+                for (h in headers) {
+                    val part = h.substringBefore(';').trim()
+                    val eq = part.indexOf('=')
+                    if (eq > 0) {
+                        val k = part.substring(0, eq).trim()
+                        val v = part.substring(eq + 1).trim()
+                        val deleted = v.isEmpty() ||
+                            Regex("max-age\\s*=\\s*0\\b", RegexOption.IGNORE_CASE).containsMatchIn(h)
+                        if (deleted) cookies.remove(k) else cookies[k] = v
+                    }
                 }
             }
         }
 
         private fun cookieHeader(): String =
-            cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            synchronized(cookies) { cookies.entries.joinToString("; ") { "${it.key}=${it.value}" } }
 
         private suspend fun getBytes(
             url: String,
@@ -59,21 +65,31 @@ object JansunwaiApi {
                         .header("User-Agent", UA)
                         .header("Accept", accept)
                         .header("Referer", referer)
-                    if (cookies.isNotEmpty()) {
-                        reqBuilder.header("Cookie", cookieHeader())
+                    val ch = cookieHeader()
+                    if (ch.isNotEmpty()) {
+                        reqBuilder.header("Cookie", ch)
                     }
                     client.newCall(reqBuilder.build()).execute().use { resp ->
                         saveCookies(resp.headers("Set-Cookie"))
-                        if (!resp.isSuccessful) {
+                        if (resp.code in 400..499) {
                             throw IllegalStateException("HTTP ${resp.code}")
+                        }
+                        if (!resp.isSuccessful) {
+                            lastErr = IllegalStateException("HTTP ${resp.code}")
+                            return@use
                         }
                         return@withContext resp.body?.bytes()
                             ?: throw IllegalStateException("Empty response")
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: IllegalStateException) {
+                    if (e.message?.startsWith("HTTP 4") == true) throw e
+                    lastErr = e
                 } catch (e: Exception) {
                     lastErr = e
-                    if (attempt < 2) delay(450)
                 }
+                if (attempt < 2) delay(450)
             }
             throw lastErr ?: IllegalStateException("Request failed")
         }
@@ -83,21 +99,30 @@ object JansunwaiApi {
 
         suspend fun startAndLoadCaptcha(): ByteArray {
             val html = getText(TRACKER_URL, BASE_URL)
-            val m1 = Regex("name\\s*=\\s*\"randomkey\"[^>]*value\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+            val m1 = Regex("""name\s*=\s*["']randomkey["'][^>]*value\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                 .find(html)
-            val m2 = Regex("id\\s*=\\s*\"randomkey\"[^>]*value\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+            val m2 = Regex("""id\s*=\s*["']randomkey["'][^>]*value\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(html)
+            val m3 = Regex("""value\s*=\s*["']([^"']+)["'][^>]*(?:name|id)\s*=\s*["']randomkey["']""", RegexOption.IGNORE_CASE)
                 .find(html)
             randomKey = m1?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
-                ?: m2?.groupValues?.get(1).orEmpty()
+                ?: m2?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+                ?: m3?.groupValues?.get(1).orEmpty()
+            if (randomKey.isBlank()) {
+                throw IllegalStateException("पोर्टल से सेशन टोकन नहीं मिला — कृपया वेबसाइट पर खोलें।")
+            }
             return refreshCaptcha()
         }
 
         suspend fun refreshCaptcha(): ByteArray {
             val bytes = getBytes(
                 "$BASE_URL/getCaptcha?t=${System.currentTimeMillis()}",
-                accept = "image/jpeg,image/webp,image/*,*/*;q=0.8"
+                accept = "image/jpeg,image/png,image/gif,*/*;q=0.8"
             )
-            if (bytes.size < 4 || bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()) {
+            val isJpeg = bytes.size >= 4 && (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xD8
+            val isPng = bytes.size >= 8 && (bytes[0].toInt() and 0xFF) == 0x89 && bytes[1].toInt() == 0x50
+            val isGif = bytes.size >= 6 && bytes[0].toInt() == 0x47 && bytes[1].toInt() == 0x49
+            if (!isJpeg && !isPng && !isGif) {
                 throw IllegalStateException("कैप्चा इमेज लोड नहीं हुई।")
             }
             return bytes
@@ -146,7 +171,9 @@ object JansunwaiApi {
                 .build().toString()
             val html = getText(detailUrl)
             val parsed = parseComplaintHtml(html)
-            if (parsed.pairs.isNotEmpty() || parsed.fullText.isNotBlank()) {
+            val looksError = parsed.fullText.contains("No Record Found", ignoreCase = true) ||
+                parsed.fullText.contains("Invalid", ignoreCase = true)
+            if (!looksError && (parsed.pairs.isNotEmpty() || parsed.fullText.isNotBlank())) {
                 complaintCacheKey(cleanCode, cleanMob)?.let {
                     OnDemandCache.put("jansunwai", it, html)
                 }

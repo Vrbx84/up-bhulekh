@@ -87,7 +87,10 @@ class OnDemandCacheCore(
             val tmp = File(cacheDir, "${target.name}.${now}.tmp")
             return try {
                 tmp.writeText(wrapper.toString(), Charsets.UTF_8)
-                if (target.exists()) target.delete()
+                if (tmp.length() > maxBytes) {
+                    tmp.delete()
+                    return false
+                }
                 val renamed = tmp.renameTo(target)
                 if (!renamed) {
                     tmp.copyTo(target, overwrite = true)
@@ -110,6 +113,7 @@ class OnDemandCacheCore(
             val file = entryFile(cleanKey)
             if (!file.exists() || !file.isFile) return null
             return try {
+                val originalModified = file.lastModified()
                 val obj = JSONObject(file.readText(Charsets.UTF_8))
                 val payload = obj.optString("payload")
                 if (payload.isBlank()) {
@@ -120,7 +124,7 @@ class OnDemandCacheCore(
                 CachedEntry(
                     key = obj.optString("key", cleanKey),
                     category = obj.optString("category", "general"),
-                    savedAtMs = obj.optLong("savedAtMs", file.lastModified()),
+                    savedAtMs = obj.optLong("savedAtMs", originalModified),
                     payload = payload
                 )
             } catch (_: Exception) {

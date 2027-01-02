@@ -253,11 +253,13 @@ object BhulekhApi {
         jwt != null && jwtExpMs > System.currentTimeMillis() + 60 * 1000
 
     /** Ensure a usable JWT; parallel callers share a single login. */
-    private suspend fun ensureLogin(force: Boolean = false) {
+    private suspend fun ensureLogin(force: Boolean = false, failedToken: String? = null) {
         if (!force && jwtValid()) return
         loginMutex.withLock {
             if (!force && jwtValid()) return
-            if (force) { jwt = null; jwtExpMs = 0L }
+            // If another concurrent request already refreshed the token since our 401/403, reuse it.
+            if (force && failedToken != null && jwt != null && jwt != failedToken && jwtValid()) return
+            if (force) { jwt = null; jwtExpMs = 0L; hashed = "" }
             loginLocked()
         }
     }
@@ -297,9 +299,10 @@ object BhulekhApi {
                 var relogins = 0
                 repeat(12) { attempt ->
                     try {
-                        ensureLogin()
-                        val token = jwt
-                        val hashedSnapshot = hashed
+                        val (token, hashedSnapshot) = loginMutex.withLock {
+                            if (!jwtValid()) loginLocked()
+                            jwt to hashed
+                        }
                         val inner = JSONObject()
                         for ((k, v) in fields) inner.put(k, encryptText(v, hashedSnapshot))
                         val body = JSONObject().put("edata", encryptText1(inner.toString())).toString()
@@ -310,12 +313,14 @@ object BhulekhApi {
                             code == 401 || code == 403 -> {
                                 if (relogins >= 2) throw NonRetryable("Server error HTTP $code")
                                 relogins++
-                                ensureLogin(force = true)
+                                ensureLogin(force = true, failedToken = token)
                             }
                             code in 500..599 ->
                                 lastError = IllegalStateException("Server error HTTP $code")
                             else -> throw NonRetryable("Server error HTTP $code")
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: NonRetryable) {
                         throw e
                     } catch (e: Exception) {
@@ -732,31 +737,42 @@ object BhulekhApi {
         val dechargeTexts = genericTexts(obj.optJSONObject("decharge"))
         val pendingCaseTexts = genericTexts(obj.optJSONArray("getR6Deatils")) +
             genericTexts(obj.optJSONArray("specialOrder"))
+        fun JSONObject.safeStr(key: String): String =
+            if (isNull(key)) "" else optString(key, "").trim()
+
         val landTypes = mutableListOf<String>()
         obj.optJSONArray("landDesc")?.let { arr ->
             for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                landTypes.add("${o.optString("land_type")} ${o.optString("land_type_desc")}".trim())
+                val o = arr.optJSONObject(i) ?: continue
+                val t = "${o.safeStr("land_type")} ${o.safeStr("land_type_desc")}".trim()
+                if (t.isNotBlank()) landTypes.add(t)
             }
         }
+        val oldOrderKeys = listOf("allOldOrder", "oldOrder", "oldOrder1", "oldOrder2")
         val remarks = mutableListOf<String>()
-        for (key in listOf("remark", "remark1", "remarkCompliance", "remarksNotRelated", "oldOrder", "oldOrder1", "oldOrder2", "allOldOrder")) {
+        for (key in listOf("remark", "remark1", "remarkCompliance", "remarksNotRelated") + oldOrderKeys) {
             obj.optJSONObject(key)?.optJSONArray("data")?.let { arr ->
                 for (i in 0 until arr.length()) {
-                    val text = arr.getJSONObject(i).optString("remark_desc")
-                    if (text.isNotBlank()) remarks.add(text)
+                    val o = arr.optJSONObject(i) ?: continue
+                    val text = o.safeStr("remark_desc").ifBlank {
+                        if (key in oldOrderKeys) o.safeStr("order_desc") else ""
+                    }
+                    if (text.isNotBlank() && text !in remarks) remarks.add(text)
                 }
             }
         }
         // अभ्युक्ति (19) and पूर्व आदेशों का विवरण, kept separate for the
         // original-format PDF (the combined remarks above stay as they were
         // for the easy-format PDF).
-        fun descTexts(keys: List<String>, field: String): List<String> {
+        fun descTexts(keys: List<String>, field: String, fallbackField: String? = null): List<String> {
             val result = mutableListOf<String>()
             for (key in keys) {
                 obj.optJSONObject(key)?.optJSONArray("data")?.let { arr ->
                     for (i in 0 until arr.length()) {
-                        val text = arr.getJSONObject(i).optString(field).trim()
+                        val o = arr.optJSONObject(i) ?: continue
+                        val text = o.safeStr(field).ifBlank {
+                            if (fallbackField != null) o.safeStr(fallbackField) else ""
+                        }
                         if (text.isNotBlank() && text !in result) result.add(text)
                     }
                 }
@@ -766,12 +782,10 @@ object BhulekhApi {
         val abhyukti = descTexts(
             listOf("remark", "remark1", "remarkCompliance", "remarksNotRelated"), "remark_desc"
         )
-        val oldOrders = descTexts(
-            listOf("allOldOrder", "oldOrder", "oldOrder1", "oldOrder2"), "order_desc"
-        )
+        val oldOrders = descTexts(oldOrderKeys, "order_desc", fallbackField = "remark_desc")
         var revenue = ""
         obj.optJSONArray("lr_payblexDTOs")?.let { arr ->
-            if (arr.length() > 0) revenue = arr.getJSONObject(0).optString("land_revenue_payable")
+            if (arr.length() > 0) revenue = arr.optJSONObject(0)?.safeStr("land_revenue_payable").orEmpty()
         }
         return RorDetail(
             khata, uniqueCode, khasras, owners, landTypes, remarks, revenue,

@@ -191,45 +191,57 @@ object VarasatApi {
 
     suspend fun fetchFullDetail(app: VarasatApplication): VarasatFullDetail = coroutineScope {
         val gataDeferred = async {
-            val arr = getJsonArray("VarasatDraft/getGataDetails", app.caseNo)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    add(
-                        VarasatGata(
-                            villageName = o.str("villagename"),
-                            villageCode = o.str("villagecd"),
-                            khataNo = o.str("khatano"),
-                            gataNo = o.str("gatano"),
-                            partyName = o.str("partyname"),
-                            fatherName = o.str("fname"),
-                            gataUniqueNo = o.str("gatauniqueno"),
-                            gataArea = o.str("gataarea"),
-                            gataShare = o.str("gatahissa").ifBlank { "0" },
-                            khatauniUrl = o.str("khatauni_url")
+            try {
+                val arr = getJsonArray("VarasatDraft/getGataDetails", app.caseNo)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        add(
+                            VarasatGata(
+                                villageName = o.str("villagename"),
+                                villageCode = o.str("villagecd"),
+                                khataNo = o.str("khatano"),
+                                gataNo = o.str("gatano"),
+                                partyName = o.str("partyname"),
+                                fatherName = o.str("fname"),
+                                gataUniqueNo = o.str("gatauniqueno"),
+                                gataArea = o.str("gataarea"),
+                                gataShare = o.str("gatahissa"),
+                                khatauniUrl = o.str("khatauni_url")
+                            )
                         )
-                    )
+                    }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
             }
         }
         val warisDeferred = async {
-            val arr = getJsonArray("VarasatDraft/getWaisDetails", app.caseNo)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    add(
-                        VarasatWaris(
-                            name = o.str("warisname"),
-                            guardianType = o.str("pita_pati_sanrakshak"),
-                            fatherName = o.str("warisfname"),
-                            age = o.str("warisage"),
-                            address = o.str("warisadd"),
-                            relation = o.str("wariskhaatedarsesambandh"),
-                            status = cleanHtml(o.str("status")),
-                            witnessDetail = o.str("gavaah_detail")
+            try {
+                val arr = getJsonArray("VarasatDraft/getWaisDetails", app.caseNo)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        add(
+                            VarasatWaris(
+                                name = o.str("warisname"),
+                                guardianType = o.str("pita_pati_sanrakshak"),
+                                fatherName = o.str("warisfname"),
+                                age = o.str("warisage"),
+                                address = o.str("warisadd"),
+                                relation = o.str("wariskhaatedarsesambandh"),
+                                status = cleanHtml(o.str("status")),
+                                witnessDetail = o.str("gavaah_detail")
+                            )
                         )
-                    )
+                    }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
             }
         }
         VarasatFullDetail(
