@@ -121,6 +121,8 @@ fun VaadScreen(
             loading = true; loadingText = text; error = null; retryAction = null
             try {
                 block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = "डेटा नहीं मिला। वाद पोर्टल धीमा है, कृपया फिर से कोशिश करें।"
                 retryAction = retry
@@ -128,6 +130,15 @@ fun VaadScreen(
                 loading = false
             }
         }
+    }
+
+    fun matchOption(options: List<VaadOption>, query: String?): VaadOption? {
+        val q = query?.trim().orEmpty()
+        if (q.isEmpty()) return null
+        return options.mapNotNull { opt ->
+            val s = HindiMatcher.matchScore(q, opt.label)
+            if (s > 0) opt to s else null
+        }.maxByOrNull { it.second }?.first
     }
 
     fun gataPick(level: Int, option: VaadOption) {
@@ -198,40 +209,67 @@ fun VaadScreen(
     }
 
     // Load the first dropdown list when a mode is first opened.
-    // Defaults: Pratapgarh (Feroz's district) pre-selected with its
-    // tehsil list loaded, so the screen is ready to use.
+    // Pre-select navigation params when supplied (e.g. from Global Search),
+    // otherwise fall back cleanly to Pratapgarh/Prayagraj if available.
     fun loadGataDistricts() {
         run("जिला सूची लोड हो रही है...", retry = { loadGataDistricts() }) {
             gDistricts = gataSession.startGata()
-            val pratapgarh = gDistricts.firstOrNull {
-                it.label.contains("प्रतापगढ") || it.label.contains("प्रतापगढ़")
+            if (gDistrict != null) return@run
+            val targetDist = matchOption(gDistricts, initialDistrictName)
+                ?: if (initialDistrictName.isNullOrBlank()) {
+                    gDistricts.firstOrNull {
+                        it.label.contains("प्रतापगढ") || it.label.contains("प्रतापगढ़")
+                    }
+                } else null
+            if (targetDist != null) {
+                gDistrict = targetDist
+                gTehsils = gataSession.gataCascade(0, targetDist.value)
+                val targetTeh = matchOption(gTehsils, initialTehsilName)
+                if (targetTeh != null) {
+                    gTehsil = targetTeh
+                    gParganas = gataSession.gataCascade(1, targetTeh.value)
+                    val targetPar = matchOption(gParganas, initialParganaName)
+                        ?: if (gParganas.size == 1) gParganas[0] else null
+                    if (targetPar != null) {
+                        gPargana = targetPar
+                        gVillages = gataSession.gataCascade(2, targetPar.value)
+                        val targetVil = matchOption(gVillages, initialVillageName)
+                        if (targetVil != null) {
+                            gVillage = targetVil
+                            gataSession.setGataVillage(targetVil.value)
+                        }
+                    }
+                }
             }
-            if (pratapgarh != null && gDistrict == null) gataPick(0, pratapgarh)
         }
     }
-    fun loadPartyMandals() {
-        run("मण्डल सूची लोड हो रही है...", retry = { loadPartyMandals() }) {
-            val (mandals, years) = partySession.startParty(pLevel)
+    fun loadPartyMandals(level: String = pLevel, autoSelectDefault: Boolean = true) {
+        run("मण्डल सूची लोड हो रही है...", retry = { loadPartyMandals(level, autoSelectDefault) }) {
+            val (mandals, years) = partySession.startParty(level)
             pMandals = mandals
             if (years.isNotEmpty()) pYears = years
+            if (!autoSelectDefault || pMandal != null || level != "3") return@run
             val prayagraj = mandals.firstOrNull { it.label.contains("प्रयागराज") }
-            if (prayagraj != null && pMandal == null) {
+            if (prayagraj != null) {
                 pMandal = prayagraj
                 pDistricts = partySession.partyCascade(0, prayagraj.value)
-                val pratapgarh = pDistricts.firstOrNull {
-                    it.label.contains("प्रतापगढ") || it.label.contains("प्रतापगढ़")
-                }
-                if (pratapgarh != null) {
-                    pDistrict = pratapgarh
-                    pTehsils = partySession.partyCascade(1, pratapgarh.value)
+                val targetDist = matchOption(pDistricts, initialDistrictName)
+                    ?: if (initialDistrictName.isNullOrBlank()) {
+                        pDistricts.firstOrNull {
+                            it.label.contains("प्रतापगढ") || it.label.contains("प्रतापगढ़")
+                        }
+                    } else null
+                if (targetDist != null) {
+                    pDistrict = targetDist
+                    pTehsils = partySession.partyCascade(1, targetDist.value)
                 }
             }
         }
     }
     LaunchedEffect(mode) {
         when (mode) {
-            VaadApi.MODE_GATA -> if (gDistricts.isEmpty() && !loading) loadGataDistricts()
-            VaadApi.MODE_PARTY -> if (pMandals.isEmpty() && !loading) loadPartyMandals()
+            VaadApi.MODE_GATA -> if (gDistricts.isEmpty()) loadGataDistricts()
+            VaadApi.MODE_PARTY -> if (pMandals.isEmpty()) loadPartyMandals()
         }
     }
 
@@ -249,11 +287,11 @@ fun VaadScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().clickable {
-                        mode = value; result = null; error = null
+                        mode = value; result = null; detail = null; error = null; retryAction = null
                     }
                 ) {
                     RadioButton(mode == value, {
-                        mode = value; result = null; error = null
+                        mode = value; result = null; detail = null; error = null; retryAction = null
                     })
                     Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
@@ -333,7 +371,7 @@ fun VaadScreen(
                     OutlinedTextField(
                         value = gataNo, onValueChange = { gataNo = it },
                         label = { Text("गाटा संख्या") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
@@ -350,8 +388,7 @@ fun VaadScreen(
 
                 else -> { // MODE_PARTY
                     Text(
-                        "मण्डल, जनपद, तहसील और न्यायालय चुनकर वादी/प्रतिवादी " +
-                            "का नाम डालें।",
+                        "स्तर के अनुसार मण्डल/जनपद/तहसील और न्यायालय चुनकर वादी/प्रतिवादी का नाम डालें।",
                         fontSize = 15.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -365,7 +402,7 @@ fun VaadScreen(
                                         pTehsil = null; pCourt = null
                                         pDistricts = emptyList()
                                         pTehsils = emptyList(); pCourts = emptyList()
-                                        run("मण्डल सूची लोड हो रही है...", retry = { loadPartyMandals() }) {
+                                        run("मण्डल सूची लोड हो रही है...", retry = { loadPartyMandals(level.value, autoSelectDefault = false) }) {
                                             pMandals = partySession.partyLevelChange(level.value)
                                         }
                                     }
@@ -379,44 +416,48 @@ fun VaadScreen(
                     SelectField("मण्डल", pMandal?.label ?: "मण्डल चुनें") {
                         if (pMandals.isNotEmpty()) picker = "pMandal"
                     }
-                    SelectField(
-                        "जनपद (जिला)",
-                        pDistrict?.label ?: when {
-                            pMandal == null -> "जनपद चुनें"
-                            loading -> "जनपद सूची लोड हो रही है..."
-                            pDistricts.isEmpty() -> "सूची नहीं आई — फिर कोशिश करें"
-                            else -> "जनपद चुनें"
-                        },
-                        enabled = pMandal != null
-                    ) {
-                        if (pDistricts.isNotEmpty()) picker = "pDistrict"
-                        else if (!loading) pMandal?.let { partyPick(0, it) }
+                    if (pLevel != "1") {
+                        SelectField(
+                            "जनपद (जिला)",
+                            pDistrict?.label ?: when {
+                                pMandal == null -> "जनपद चुनें"
+                                loading -> "जनपद सूची लोड हो रही है..."
+                                pDistricts.isEmpty() -> "सूची नहीं आई — फिर कोशिश करें"
+                                else -> "जनपद चुनें"
+                            },
+                            enabled = pMandal != null
+                        ) {
+                            if (pDistricts.isNotEmpty()) picker = "pDistrict"
+                            else if (!loading) pMandal?.let { partyPick(0, it) }
+                        }
                     }
-                    SelectField(
-                        "तहसील",
-                        pTehsil?.label ?: when {
-                            pDistrict == null -> "तहसील चुनें"
-                            loading -> "तहसील सूची लोड हो रही है..."
-                            pTehsils.isEmpty() -> "सूची नहीं आई — फिर कोशिश करें"
-                            else -> "तहसील चुनें"
-                        },
-                        enabled = pDistrict != null
-                    ) {
-                        if (pTehsils.isNotEmpty()) picker = "pTehsil"
-                        else if (!loading) pDistrict?.let { partyPick(1, it) }
-                    }
-                    SelectField(
-                        "न्यायालय",
-                        pCourt?.label ?: when {
-                            pTehsil == null -> "न्यायालय चुनें"
-                            loading -> "न्यायालय सूची लोड हो रही है..."
-                            pCourts.isEmpty() -> "सूची नहीं आई — फिर कोशिश करें"
-                            else -> "न्यायालय चुनें"
-                        },
-                        enabled = pTehsil != null
-                    ) {
-                        if (pCourts.isNotEmpty()) picker = "pCourt"
-                        else if (!loading) pTehsil?.let { partyPick(2, it) }
+                    if (pLevel == "3") {
+                        SelectField(
+                            "तहसील",
+                            pTehsil?.label ?: when {
+                                pDistrict == null -> "तहसील चुनें"
+                                loading -> "तहसील सूची लोड हो रही है..."
+                                pTehsils.isEmpty() -> "सूची नहीं आई — फिर कोशिश करें"
+                                else -> "तहसील चुनें"
+                            },
+                            enabled = pDistrict != null
+                        ) {
+                            if (pTehsils.isNotEmpty()) picker = "pTehsil"
+                            else if (!loading) pDistrict?.let { partyPick(1, it) }
+                        }
+                        SelectField(
+                            "न्यायालय",
+                            pCourt?.label ?: when {
+                                pTehsil == null -> "न्यायालय चुनें"
+                                loading -> "न्यायालय सूची लोड हो रही है..."
+                                pCourts.isEmpty() -> "सूची नहीं आई — फिर कोशिश करें"
+                                else -> "न्यायालय चुनें"
+                            },
+                            enabled = pTehsil != null
+                        ) {
+                            if (pCourts.isNotEmpty()) picker = "pCourt"
+                            else if (!loading) pTehsil?.let { partyPick(2, it) }
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(
@@ -442,6 +483,11 @@ fun VaadScreen(
                         label = { Text("नाम दर्ज करें (हिंदी)") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    val partyReady = when (pLevel) {
+                        "1" -> pMandal != null
+                        "2" -> pDistrict != null
+                        else -> pTehsil != null && (pCourts.isEmpty() || pCourt != null)
+                    }
                     Button(
                         onClick = {
                             result = null
@@ -451,18 +497,16 @@ fun VaadScreen(
                                 )
                             }
                         },
-                        enabled = pTehsil != null && partyName.isNotBlank() && !loading &&
-                            (pCourts.isEmpty() || pCourt != null),
+                        enabled = partyReady && partyName.isNotBlank() && !loading,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     ) { Text("वाद खोजें", fontSize = 17.sp) }
                 }
             }
 
             if (loading) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator()
-                    Spacer(Modifier.height(8.dp))
-                    Text("  $loadingText", fontSize = 15.sp)
+                    Text(loadingText, fontSize = 15.sp)
                 }
             }
             error?.let {

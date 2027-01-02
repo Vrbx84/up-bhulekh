@@ -109,22 +109,28 @@ fun MonitorDashboardScreen(
     }
 
     fun checkAll() {
-        if (monitored.isEmpty()) return
+        if (checking || monitored.isEmpty()) return
+        val snapshot = monitored
         scope.launch {
             checking = true
             status = "लाइव पोर्टल से बदलाव चेक हो रहे हैं..."
             var changed = 0
-            val updated = monitored.map { m ->
+            var failed = 0
+            val freshById = mutableMapOf<String, com.upbhulekh.app.data.MonitoredKhata>()
+            snapshot.forEachIndexed { idx, m ->
+                if (idx > 0) kotlinx.coroutines.delay(400)
                 val live = runCatching {
                     BhulekhApi.rorDetail(
                         m.district.code, m.tehsil.code, m.village.code,
                         m.khata, m.uniqueCode, forceRefresh = true
                     )
                 }.getOrNull()
-                if (live == null) m else {
+                if (live == null) {
+                    failed++
+                } else {
                     val diffs = AppStore.diffMonitored(m, live)
                     if (diffs.isNotEmpty()) changed++
-                    m.copy(
+                    freshById[m.id] = m.copy(
                         totalArea = AppStore.totalAreaOf(live),
                         ownerCount = live.owners.size,
                         khasraCount = live.khasraDetails.size,
@@ -137,11 +143,18 @@ fun MonitorDashboardScreen(
                     )
                 }
             }
-            AppStore.saveMonitored(context, updated)
-            monitored = updated
+            val latest = AppStore.loadMonitored(context)
+            val merged = latest.map { current -> freshById[current.id] ?: current }
+            AppStore.saveMonitored(context, merged)
+            monitored = merged
             checking = false
-            status = if (changed == 0) "जांच पूरी — कोई नया बदलाव नहीं मिला।"
-            else "अलर्ट: $changed खाते में बदलाव मिला!"
+            status = when {
+                failed == snapshot.size -> "सर्वर से संपर्क नहीं हो पाया — कृपया इंटरनेट जांचकर फिर कोशिश करें।"
+                changed > 0 && failed > 0 -> "अलर्ट: $changed खाते में बदलाव मिला ($failed खाते चेक नहीं हो सके)।"
+                changed > 0 -> "अलर्ट: $changed खाते में बदलाव मिला!"
+                failed > 0 -> "जांच पूरी — $failed खाते चेक नहीं हो सके, शेष में कोई बदलाव नहीं।"
+                else -> "जांच पूरी — कोई नया बदलाव नहीं मिला।"
+            }
         }
     }
 
@@ -155,7 +168,7 @@ fun MonitorDashboardScreen(
             isRefreshing = checking,
             onRefresh = {
                 reload()
-                if (monitored.isNotEmpty()) checkAll()
+                if (!checking && monitored.isNotEmpty()) checkAll()
             },
             canRefresh = true,
             modifier = Modifier

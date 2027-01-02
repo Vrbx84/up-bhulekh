@@ -49,9 +49,18 @@ fun WeatherScreen(
     val tts = rememberHindiTts()
     val initialDistrict = remember(initialDistrictEnglish) {
         if (initialDistrictEnglish.isNullOrBlank()) null
-        else WeatherApi.districts.firstOrNull {
-            it.english.equals(initialDistrictEnglish, ignoreCase = true) ||
-                it.hindi == initialDistrictEnglish
+        else {
+            val norm = initialDistrictEnglish.trim().lowercase()
+                .replace("shrawasti", "shravasti")
+                .replace("siddharth nagar", "siddharthnagar")
+                .replace("kushi nagar", "kushinagar")
+                .replace("sant kabir nagar", "sant kabir nagar")
+            WeatherApi.districts.firstOrNull {
+                val en = it.english.trim().lowercase()
+                en == norm ||
+                    en.replace(" ", "") == norm.replace(" ", "") ||
+                    it.hindi == initialDistrictEnglish
+            }
         }
     }
     var selected by remember { mutableStateOf<WeatherDistrict?>(initialDistrict) }
@@ -59,24 +68,28 @@ fun WeatherScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<WeatherResult?>(null) }
+    var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     fun loadWeather(d: WeatherDistrict) {
+        loadJob?.cancel()
         val cached = WeatherApi.loadCachedForecast(d)
-        if (cached != null && result?.district?.english != d.english) {
+        if (result?.district?.english != d.english) {
             result = cached
         }
-        scope.launch {
+        loadJob = scope.launch {
             loading = true
             error = null
             try {
                 result = WeatherApi.fetchForecast(d)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val fallback = WeatherApi.loadCachedForecast(d)
                 if (fallback != null) {
                     result = fallback
                     error = "ऑनलाइन अपडेट विफल — सेव किया हुआ मौसम दिखाया जा रहा है।"
                 } else {
-                    error = "मौसम लोड नहीं हुआ: ${e.message}"
+                    error = "मौसम लोड नहीं हुआ: ${e.message ?: "नेटवर्क त्रुटि"}"
                 }
             } finally {
                 loading = false

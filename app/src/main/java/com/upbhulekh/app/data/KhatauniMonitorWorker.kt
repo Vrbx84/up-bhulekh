@@ -48,7 +48,10 @@ class KhatauniMonitorWorker(
         var changedCount = 0
         val changedSummaries = mutableListOf<String>()
 
-        val updated = monitored.mapIndexed { idx, m ->
+        var succeeded = 0
+        val freshById = mutableMapOf<String, com.upbhulekh.app.data.MonitoredKhata>()
+
+        monitored.forEachIndexed { idx, m ->
             if (idx > 0) delay(1500) // Polite spacing; never hammer upbhulekh.gov.in
             val live = runCatching {
                 BhulekhApi.rorDetail(
@@ -56,13 +59,14 @@ class KhatauniMonitorWorker(
                     m.khata, m.uniqueCode, forceRefresh = true
                 )
             }.getOrNull()
-            if (live == null) m else {
+            if (live != null) {
+                succeeded++
                 val diffs = AppStore.diffMonitored(m, live)
                 if (diffs.isNotEmpty()) {
                     changedCount++
                     changedSummaries.add("खाता ${m.khata} (${m.village.hindi}): ${diffs.first()}")
                 }
-                m.copy(
+                freshById[m.id] = m.copy(
                     totalArea = AppStore.totalAreaOf(live),
                     ownerCount = live.owners.size,
                     khasraCount = live.khasraDetails.size,
@@ -76,7 +80,11 @@ class KhatauniMonitorWorker(
             }
         }
 
-        AppStore.saveMonitored(applicationContext, updated)
+        if (succeeded == 0) return Result.retry()
+
+        val latest = AppStore.loadMonitored(applicationContext)
+        val merged = latest.map { current -> freshById[current.id] ?: current }
+        AppStore.saveMonitored(applicationContext, merged)
         if (changedCount > 0) {
             postAlertNotification(applicationContext, changedCount, changedSummaries)
         }

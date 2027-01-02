@@ -6,6 +6,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.util.Locale
 
 private val sharedCitizenClient = SharedHttp.client(
     connectTimeoutSec = 12,
@@ -220,6 +221,9 @@ data class PostOfficeItem(
 object PostalPinApi {
     private fun pinCacheKey(query: String) = "pin:${query.trim().lowercase()}"
 
+    private fun JSONObject.safeStr(key: String, fallback: String = ""): String =
+        if (isNull(key)) fallback else optString(key, fallback).let { if (it == "null") fallback else it }
+
     private fun parsePinResponse(raw: String): List<PostOfficeItem> {
         val arr = JSONArray(raw)
         val first = arr.optJSONObject(0) ?: return emptyList()
@@ -230,14 +234,14 @@ object PostalPinApi {
                 val o = offices.optJSONObject(i) ?: continue
                 add(
                     PostOfficeItem(
-                        name = o.optString("Name"),
-                        branchType = o.optString("BranchType"),
-                        deliveryStatus = o.optString("DeliveryStatus"),
-                        block = o.optString("Block"),
-                        district = o.optString("District"),
-                        division = o.optString("Division"),
-                        state = o.optString("State"),
-                        pincode = o.optString("Pincode")
+                        name = o.safeStr("Name"),
+                        branchType = o.safeStr("BranchType"),
+                        deliveryStatus = o.safeStr("DeliveryStatus"),
+                        block = o.safeStr("Block"),
+                        district = o.safeStr("District"),
+                        division = o.safeStr("Division"),
+                        state = o.safeStr("State"),
+                        pincode = o.safeStr("Pincode")
                     )
                 )
             }
@@ -263,12 +267,15 @@ object PostalPinApi {
             sharedCitizenClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
                 val raw = resp.body?.string().orEmpty()
+                if (raw.isBlank()) throw IllegalStateException("Empty response")
                 val items = parsePinResponse(raw)
                 if (items.isNotEmpty()) {
                     OnDemandCache.put("pin", pinCacheKey(clean), raw)
                 }
                 items
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             val cached = OnDemandCache.get(pinCacheKey(clean))
             if (cached != null) {
@@ -299,20 +306,23 @@ data class IfscInfo(
 )
 
 object IfscApi {
-    private fun ifscCacheKey(code: String) = "ifsc:${code.trim().uppercase()}"
+    private val IFSC_REGEX = Regex("^[A-Z]{4}0[A-Z0-9]{6}$")
+    private fun ifscCacheKey(code: String) = "ifsc:${code.trim().uppercase(Locale.ROOT)}"
+    private fun JSONObject.safeStr(key: String, fallback: String = ""): String =
+        if (isNull(key)) fallback else optString(key, fallback).let { if (it == "null") fallback else it }
 
     private fun parseIfscJson(clean: String, raw: String): IfscInfo {
         val o = JSONObject(raw)
         return IfscInfo(
-            ifsc = o.optString("IFSC", clean),
-            bank = o.optString("BANK"),
-            branch = o.optString("BRANCH"),
-            address = o.optString("ADDRESS"),
-            city = o.optString("CITY"),
-            district = o.optString("DISTRICT"),
-            state = o.optString("STATE"),
-            micr = o.optString("MICR"),
-            contact = o.optString("CONTACT"),
+            ifsc = o.safeStr("IFSC", clean).ifBlank { clean },
+            bank = o.safeStr("BANK"),
+            branch = o.safeStr("BRANCH"),
+            address = o.safeStr("ADDRESS"),
+            city = o.safeStr("CITY"),
+            district = o.safeStr("DISTRICT"),
+            state = o.safeStr("STATE"),
+            micr = o.safeStr("MICR"),
+            contact = o.safeStr("CONTACT"),
             upi = o.optBoolean("UPI", false),
             imps = o.optBoolean("IMPS", false),
             neft = o.optBoolean("NEFT", false),
@@ -321,9 +331,9 @@ object IfscApi {
     }
 
     suspend fun lookup(ifscCode: String): IfscInfo = withContext(Dispatchers.IO) {
-        val clean = ifscCode.trim().uppercase()
-        if (clean.length != 11) {
-            throw IllegalStateException("सही 11 अंकों का IFSC कोड दर्ज करें।")
+        val clean = ifscCode.trim().uppercase(Locale.ROOT)
+        if (!IFSC_REGEX.matches(clean)) {
+            throw IllegalStateException("सही 11 अंकों का IFSC कोड दर्ज करें (जैसे SBIN0000125)।")
         }
         val req = Request.Builder()
             .url("https://ifsc.razorpay.com/$clean")
@@ -337,10 +347,13 @@ object IfscApi {
                 }
                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
                 val raw = resp.body?.string().orEmpty()
+                if (raw.isBlank()) throw IllegalStateException("Empty response")
                 val parsed = parseIfscJson(clean, raw)
                 OnDemandCache.put("ifsc", ifscCacheKey(clean), raw)
                 parsed
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: IllegalStateException) {
             if (e.message?.contains("नहीं मिला") == true) throw e
             val cached = OnDemandCache.get(ifscCacheKey(clean))

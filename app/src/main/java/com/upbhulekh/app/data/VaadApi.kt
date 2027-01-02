@@ -76,13 +76,15 @@ object VaadApi {
             writeTimeoutSec = 15,
             cookieJar = object : CookieJar {
                 override fun saveFromResponse(url: HttpUrl, newCookies: List<Cookie>) {
-                    for (c in newCookies) {
-                        cookies.removeAll { it.name == c.name && it.domain == c.domain }
-                        cookies.add(c)
+                    synchronized(cookies) {
+                        for (c in newCookies) {
+                            cookies.removeAll { it.name == c.name && it.domain == c.domain }
+                            cookies.add(c)
+                        }
                     }
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> =
-                    cookies.filter { it.matches(url) }
+                    synchronized(cookies) { cookies.filter { it.matches(url) } }
             }
         )
 
@@ -159,14 +161,20 @@ object VaadApi {
                             // The portal's error page is complete HTML
                             // too; accepting it would poison the
                             // viewstate chain and stick the screen.
-                            if (text.contains("</html>", ignoreCase = true) &&
+                            if (resp.isSuccessful &&
+                                text.contains("</html>", ignoreCase = true) &&
                                 !text.contains("Something Bad Happened")
                             ) {
                                 page = text
                                 pageUrl = url
                                 return@withContext text
                             }
+                            if (!resp.isSuccessful) {
+                                lastError = IllegalStateException("HTTP ${resp.code}")
+                            }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         lastError = e
                     }
@@ -469,7 +477,8 @@ object VaadApi {
             VaadOption(
                 decodeEntities(a["value"] ?: label), label,
                 selected = a.containsKey("selected") ||
-                    m.groupValues[1].contains("selected", ignoreCase = true)
+                    Regex("""\bselected(?:\s*=\s*(?:"selected"|'selected'|selected))?(?=\s|$|/)""", RegexOption.IGNORE_CASE)
+                        .containsMatchIn(m.groupValues[1])
             )
         }.toList()
     }
@@ -494,14 +503,13 @@ object VaadApi {
             .replace("&apos;", "'")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
-            .replace("&amp;", "&")
         s = Regex("""&#(\d+);""").replace(s) { m ->
             m.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: m.value
         }
         s = Regex("""&#x([0-9a-fA-F]+);""").replace(s) { m ->
             m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: m.value
         }
-        return s
+        return s.replace("&amp;", "&")
     }
 
     /** Tag-stripped single-line text. */

@@ -207,20 +207,24 @@ fun RegistryScreen(
         }
     }
 
-    fun refreshCaptcha() {
+    fun refreshCaptcha(loadCache: Boolean = true, preserveError: Boolean = false) {
         val d = district; val sroSel = sro
         captcha = ""
         captchaImage = null
         session = null
         if (d == null || sroSel == null || village == null) return
-        showCachedIfAny()
+        if (loadCache) showCachedIfAny()
         scope.launch {
             try {
                 val s = IgrsApi.registrySession()
                 captchaImage = s.startRegistry(d.code, sroSel.code, address)
                 session = s
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = "कैप्चा नहीं मिला। सर्वर धीमा है, 'नया कैप्चा' दबाकर फिर कोशिश करें।"
+                if (!preserveError || error.isNullOrBlank()) {
+                    error = "कैप्चा नहीं मिला। सर्वर धीमा है, 'नया कैप्चा' दबाकर फिर कोशिश करें।"
+                }
             }
         }
     }
@@ -375,7 +379,7 @@ fun RegistryScreen(
                             error = "डेटा नहीं मिला। सर्वर धीमा है, फिर से कोशिश करें।"
                         } finally {
                             loading = false
-                            refreshCaptcha()
+                            refreshCaptcha(loadCache = false, preserveError = true)
                         }
                     }
                 },

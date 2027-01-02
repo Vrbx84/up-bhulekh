@@ -226,7 +226,12 @@ internal fun LoadingOverlay(progressText: String?) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(g.scrim),
+            .background(g.scrim)
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            ),
         contentAlignment = Alignment.Center
     ) {
         GlassCard(
@@ -296,7 +301,9 @@ internal fun RecordCard(
                     ) {
                         Text(
                             if (originalPdfBusy) "बन रहा है..." else "मूल PDF",
-                            fontWeight = FontWeight.Bold, color = Color(0xFFC62828)
+                            fontWeight = FontWeight.Bold,
+                            color = if (originalPdfEnabled) Color(0xFFC62828)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         )
                     }
                 }

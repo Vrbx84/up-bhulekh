@@ -65,8 +65,11 @@ fun JansunwaiScreen(
         JansunwaiApi.loadCachedComplaint(complaintCode, mobile)
     }
 
+    var captchaJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun loadCaptcha(freshSession: Boolean) {
-        scope.launch {
+        captchaJob?.cancel()
+        captchaJob = scope.launch {
             loading = true
             loadingText = "पोर्टल कैप्चा लोड हो रहा है..."
             error = null
@@ -77,8 +80,10 @@ fun JansunwaiScreen(
                 } else {
                     session.refreshCaptcha()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = "कैप्चा लोड नहीं हुआ: ${e.message}"
+                error = "कैप्चा लोड नहीं हुआ: ${e.message ?: "नेटवर्क त्रुटि"}"
             } finally {
                 loading = false
             }
@@ -104,7 +109,7 @@ fun JansunwaiScreen(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = complaintCode,
-                        onValueChange = { complaintCode = it },
+                        onValueChange = { complaintCode = it.filter { ch -> ch.isDigit() } },
                         label = { Text("शिकायत संख्या") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -112,7 +117,7 @@ fun JansunwaiScreen(
                     )
                     OutlinedTextField(
                         value = mobile,
-                        onValueChange = { if (it.length <= 10) mobile = it },
+                        onValueChange = { mobile = it.filter { ch -> ch.isDigit() }.take(10) },
                         label = { Text("मोबाइल नंबर (10 अंक)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -121,12 +126,13 @@ fun JansunwaiScreen(
                     CaptchaField(
                         imageBytes = captchaBytes,
                         value = captchaText,
-                        onValueChange = { captchaText = it },
+                        onValueChange = { captchaText = it.take(6) },
                         onRefresh = { loadCaptcha(freshSession = false) }
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            enabled = !loading && captchaBytes != null,
+                            enabled = !loading && captchaBytes != null &&
+                                complaintCode.isNotBlank() && mobile.length == 10 && captchaText.trim().length == 6,
                             onClick = {
                                 scope.launch {
                                     loading = true
@@ -140,9 +146,13 @@ fun JansunwaiScreen(
                                             mobile = mobile,
                                             captcha = captchaText
                                         )
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         error = e.message ?: "डेटा लोड नहीं हुआ।"
-                                        loadCaptcha(freshSession = true)
+                                        captchaText = ""
+                                        runCatching { session.startAndLoadCaptcha() }
+                                            .onSuccess { captchaBytes = it }
                                     } finally {
                                         loading = false
                                     }

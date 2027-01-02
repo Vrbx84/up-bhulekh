@@ -43,23 +43,31 @@ object NakshaApi {
             writeTimeoutSec = 15,
             cookieJar = object : CookieJar {
                 override fun saveFromResponse(url: HttpUrl, newCookies: List<Cookie>) {
-                    for (c in newCookies) {
-                        cookies.removeAll { it.name == c.name && it.domain == c.domain }
-                        cookies.add(c)
+                    synchronized(cookies) {
+                        for (c in newCookies) {
+                            cookies.removeAll { it.name == c.name && it.domain == c.domain }
+                            cookies.add(c)
+                        }
                     }
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> =
-                    cookies.filter { it.matches(url) }
+                    synchronized(cookies) { cookies.filter { it.matches(url) } }
             }
         )
 
-        private var primed = false
+        @Volatile private var primed = false
 
         /** Homepage first, for the session cookie. */
         private suspend fun prime() {
             if (primed) return
-            runCatching { execute(Request.Builder().url(HOME).build(), acceptEmpty = true) }
-            primed = true
+            try {
+                execute(Request.Builder().url(HOME).build(), acceptEmpty = true)
+                primed = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Retry priming on the next request.
+            }
         }
 
         private suspend fun execute(request: Request, acceptEmpty: Boolean = false): String =
@@ -73,7 +81,10 @@ object NakshaApi {
                             if (resp.isSuccessful && (acceptEmpty || text.isNotBlank())) {
                                 return@withContext text
                             }
+                            lastError = IllegalStateException("HTTP ${resp.code}")
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         lastError = e
                     }
@@ -122,6 +133,8 @@ object NakshaApi {
                     OnDemandCache.put("naksha", cacheKey, text)
                 }
                 text
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 OnDemandCache.get(cacheKey)?.payload ?: throw e
             }
@@ -141,12 +154,16 @@ object NakshaApi {
                     .addQueryParameter("type", "plot")
                     .build()
                 val text = execute(builder(url.toString()).build())
-                val obj = runCatching { JSONObject(text) }.getOrNull() ?: return null
-                val b64 = obj.optString("imageBase64").takeIf { it.isNotBlank() }
+                val obj = runCatching { JSONObject(text) }.getOrNull()
+                    ?: return OnDemandCache.get(cacheKey)?.payload
+                val raw = if (obj.isNull("imageBase64")) "" else obj.optString("imageBase64").trim()
+                val b64 = raw.substringAfter("base64,", raw).takeIf { it.isNotBlank() && it != "null" }
                 if (b64 != null) {
                     OnDemandCache.put("naksha", cacheKey, b64)
                 }
                 b64
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 OnDemandCache.get(cacheKey)?.payload ?: throw e
             }

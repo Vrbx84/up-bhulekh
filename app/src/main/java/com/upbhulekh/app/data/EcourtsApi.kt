@@ -45,7 +45,7 @@ object EcourtsApi {
 
     class Session {
         private val cookies = mutableListOf<Cookie>()
-        private var appToken: String = ""
+        @Volatile private var appToken: String = ""
 
         private val client = SharedHttp.client(
             connectTimeoutSec = 15,
@@ -54,19 +54,22 @@ object EcourtsApi {
             retryOnConnectionFailure = true,
             cookieJar = object : CookieJar {
                 override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                    for (c in cookies) {
-                        this@Session.cookies.removeAll { it.name == c.name && it.domain == c.domain }
-                        this@Session.cookies.add(c)
+                    synchronized(this@Session.cookies) {
+                        for (c in cookies) {
+                            this@Session.cookies.removeAll { it.name == c.name && it.domain == c.domain }
+                            this@Session.cookies.add(c)
+                        }
                     }
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> =
-                    this@Session.cookies.filter { it.matches(url) }
+                    synchronized(this@Session.cookies) { this@Session.cookies.filter { it.matches(url) } }
             }
         )
 
         private fun rotateToken(json: JSONObject) {
+            if (json.isNull("app_token")) return
             val next = json.optString("app_token").trim()
-            if (next.isNotEmpty()) {
+            if (next.isNotEmpty() && next != "null") {
                 appToken = next
             }
         }
@@ -98,6 +101,15 @@ object EcourtsApi {
             }
         }
 
+        private fun isLikelyImage(bytes: ByteArray): Boolean {
+            if (bytes.size < 16) return false
+            val isPng = (bytes[0].toInt() and 0xFF) == 0x89 && bytes[1].toInt() == 0x50
+            val isJpeg = (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xD8
+            val isGif = bytes[0].toInt() == 0x47 && bytes[1].toInt() == 0x49
+            val isWebp = bytes[0].toInt() == 0x52 && bytes[1].toInt() == 0x49 && bytes[2].toInt() == 0x46 && bytes[3].toInt() == 0x46
+            return isPng || isJpeg || isGif || isWebp
+        }
+
         private fun downloadCaptchaFromDiv(divCaptcha: String): ByteArray {
             val match = extractCaptchaPath(divCaptcha)
                 ?: "securimage_show.php?${System.currentTimeMillis()}"
@@ -111,14 +123,14 @@ object EcourtsApi {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("कैप्चा लोड नहीं हुआ (HTTP ${resp.code})")
                 val bytes = resp.body?.bytes() ?: ByteArray(0)
-                if (bytes.size < 16) throw IllegalStateException("कैप्चा इमेज खाली मिली।")
+                if (!isLikelyImage(bytes)) throw IllegalStateException("कैप्चा इमेज अमान्य मिली।")
                 return bytes
             }
         }
 
         /** Opens home/index for SERVICES_SESSID + initial token, then fetches captcha. */
         suspend fun startAndLoadCaptcha(): ByteArray = withContext(Dispatchers.IO) {
-            cookies.clear()
+            synchronized(cookies) { cookies.clear() }
             appToken = ""
             val req = Request.Builder()
                 .url("${BASE_URL}?p=home/index")
@@ -138,11 +150,11 @@ object EcourtsApi {
 
         suspend fun refreshCaptcha(): ByteArray = withContext(Dispatchers.IO) {
             val json = postAjax("casestatus/getCaptcha", emptyMap())
-            val err = json.optString("errormsg").trim()
-            if (err.isNotEmpty()) {
+            val err = if (json.isNull("errormsg")) "" else json.optString("errormsg").trim()
+            if (err.isNotEmpty() && err != "null") {
                 throw IllegalStateException(stripHtml(err))
             }
-            downloadCaptchaFromDiv(json.optString("div_captcha"))
+            downloadCaptchaFromDiv(if (json.isNull("div_captcha")) "" else json.optString("div_captcha"))
         }
 
         /** Searches a 16-char CNR number and returns parsed details + optional fresh captcha bytes. */
@@ -163,12 +175,12 @@ object EcourtsApi {
                 mapOf("cino" to cnr, "fcaptcha_code" to cleanCap)
             )
             val freshCap = runCatching {
-                val div = json.optString("div_captcha")
+                val div = if (json.isNull("div_captcha")) "" else json.optString("div_captcha")
                 if (div.isNotBlank()) downloadCaptchaFromDiv(div) else null
             }.getOrNull()
 
-            val err = json.optString("errormsg").trim()
-            if (err.isNotEmpty()) {
+            val err = if (json.isNull("errormsg")) "" else json.optString("errormsg").trim()
+            if (err.isNotEmpty() && err != "null") {
                 val cleanErr = stripHtml(err)
                 if (cleanErr.contains("captcha", ignoreCase = true)) {
                     throw EcourtsCaptchaException("कैप्चा गलत है। नया कैप्चा दर्ज करें।")
@@ -176,8 +188,8 @@ object EcourtsApi {
                 throw IllegalStateException(cleanErr)
             }
 
-            val html = json.optString("casetype_list")
-                .ifBlank { json.optString("historytable") }
+            val html = (if (json.isNull("casetype_list")) "" else json.optString("casetype_list"))
+                .ifBlank { if (json.isNull("historytable")) "" else json.optString("historytable") }
             val result = parseCaseHtml(html)
             if (!result.notFound && result.fullText.isNotBlank()) {
                 cnrCacheKey(cnr)?.let { OnDemandCache.put("ecourts", it, html) }
@@ -199,11 +211,13 @@ object EcourtsApi {
     }
 
     internal fun extractAppToken(html: String): String =
-        Regex("""id\s*=\s*['"]app_token['"][^>]*value\s*=\s*['"]([^'"]*)['"]""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.get(1)?.trim().orEmpty()
+        Regex("""(?:id|name)\s*=\s*['"]app_token['"][^>]*value\s*=\s*['"]([^'"]*)['"]""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.trim()
+            ?: Regex("""value\s*=\s*['"]([^'"]*)['"][^>]*(?:id|name)\s*=\s*['"]app_token['"]""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.get(1)?.trim().orEmpty()
 
     internal fun extractCaptchaPath(divCaptcha: String): String? =
-        Regex("""securimage_show\.php\?[A-Za-z0-9_=-]+""")
+        Regex("""securimage_show\.php\?[A-Za-z0-9_=&.\-]+""")
             .find(divCaptcha)?.value
 
     fun parseCaseHtml(html: String): EcourtsCaseResult {

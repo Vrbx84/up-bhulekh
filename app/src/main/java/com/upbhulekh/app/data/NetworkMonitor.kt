@@ -32,26 +32,37 @@ object NetworkMonitor {
         val online = remember(context) { mutableStateOf(runCatching { isOnlineNow(context) }.getOrDefault(true)) }
 
         DisposableEffect(context) {
+            val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            var disposed = false
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             if (cm == null) {
                 return@DisposableEffect onDispose {}
             }
+            fun postOnline(value: Boolean) {
+                mainHandler.post {
+                    if (!disposed) online.value = value
+                }
+            }
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    online.value = runCatching { isOnlineNow(context) }.getOrDefault(true)
+                    postOnline(runCatching { isOnlineNow(context) }.getOrDefault(true))
                 }
 
                 override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                    online.value = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    val active = runCatching { cm.activeNetwork }.getOrNull()
+                    if (active != null && network != active) return
+                    postOnline(
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    )
                 }
 
                 override fun onLost(network: Network) {
-                    online.value = runCatching { isOnlineNow(context) }.getOrDefault(false)
+                    postOnline(runCatching { isOnlineNow(context) }.getOrDefault(false))
                 }
 
                 override fun onUnavailable() {
-                    online.value = false
+                    postOnline(false)
                 }
             }
             val registered = runCatching {
@@ -68,6 +79,8 @@ object NetworkMonitor {
             }
 
             onDispose {
+                disposed = true
+                mainHandler.removeCallbacksAndMessages(null)
                 if (registered) {
                     runCatching { cm.unregisterNetworkCallback(callback) }
                 }

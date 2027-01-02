@@ -187,9 +187,9 @@ private fun buildDarkColorScheme(primary: Color, secondary: Color, tertiary: Col
         onError = Color(0xFF690005),
         background = Color.Transparent,
         onBackground = Color(0xFFF0F6F4),
-        surface = Color(0x33FFFFFF),
+        surface = Color(0xFF142124),
         onSurface = Color(0xFFF0F6F4),
-        surfaceVariant = Color(0x22FFFFFF),
+        surfaceVariant = Color(0xFF1F3135),
         onSurfaceVariant = Color(0xFFC6D4CF),
         outline = primary.copy(alpha = 0.45f),
         outlineVariant = Color(0x28FFFFFF)

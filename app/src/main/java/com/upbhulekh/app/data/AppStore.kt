@@ -89,14 +89,14 @@ object AppStore {
         val remarks = detail.remarks.joinToString(";")
         val charges = detail.chargeTexts.joinToString(";")
         val pending = detail.pendingCaseTexts.joinToString(";")
-        return "%.6f#%s#%s#%s#%s".format(totalAreaOf(detail), owners, charges, pending, remarks)
+        return String.format(java.util.Locale.US, "%.6f#%s#%s#%s#%s", totalAreaOf(detail), owners, charges, pending, remarks)
     }
 
     fun diffMonitored(prev: MonitoredKhata, live: RorDetail): List<String> {
         val diffs = mutableListOf<String>()
         val liveArea = totalAreaOf(live)
         if (kotlin.math.abs(liveArea - prev.totalArea) > 0.000001) {
-            diffs.add("क्षेत्रफल बदला: %.6f → %.6f हे.".format(prev.totalArea, liveArea))
+            diffs.add(String.format(java.util.Locale.US, "क्षेत्रफल बदला: %.6f → %.6f हे.", prev.totalArea, liveArea))
         }
         if (live.owners.size != prev.ownerCount) {
             diffs.add("खातेदार संख्या बदली: ${prev.ownerCount} → ${live.owners.size}")
@@ -375,7 +375,7 @@ object AppStore {
                         val a = assets.getJSONObject(i)
                         val name = a.optString("name").lowercase()
                         if (name.endsWith(".apk")) {
-                            apkUrl = a.optString("browser_download_url")
+                            apkUrl = a.optString("browser_download_url").takeIf { it.isNotBlank() }
                             break
                         }
                     }

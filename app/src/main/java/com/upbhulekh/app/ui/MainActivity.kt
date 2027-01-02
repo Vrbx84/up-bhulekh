@@ -63,13 +63,14 @@ class MainActivity : ComponentActivity() {
         BhulekhApi.init(this)
         BhulekhApi.warmUp()
         if (intent?.getBooleanExtra(KhatauniMonitorWorker.EXTRA_OPEN_MONITOR, false) == true) {
+            intent.removeExtra(KhatauniMonitorWorker.EXTRA_OPEN_MONITOR)
             openMonitorTrigger.value++
         }
         setContent {
             var currentTheme by remember { mutableStateOf(loadSavedTheme(this)) }
             UPBhulekhTheme(themePreset = currentTheme) {
                 val customTabColor = MaterialTheme.colorScheme.primary.toArgb()
-                GlassBackdrop(modifier = Modifier.navigationBarsPadding()) {
+                GlassBackdrop {
                     var backStack by rememberSaveable(stateSaver = ScreenStackSaver) {
                         mutableStateOf(listOf<Screen>(Screen.Home))
                     }
@@ -83,7 +84,9 @@ class MainActivity : ComponentActivity() {
                     val monitorSignal by openMonitorTrigger
 
                     fun push(target: Screen) {
-                        backStack = backStack + target
+                        if (backStack.lastOrNull() != target) {
+                            backStack = backStack + target
+                        }
                     }
 
                     fun pop() {
@@ -126,7 +129,7 @@ class MainActivity : ComponentActivity() {
                         pop()
                     }
 
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                         AnimatedVisibility(visible = !isOnline) {
                             Box(
                                 modifier = Modifier

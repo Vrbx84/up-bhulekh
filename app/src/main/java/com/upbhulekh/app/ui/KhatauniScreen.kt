@@ -170,8 +170,10 @@ internal fun KhatauniScreen(
             loading = true; error = null
             try {
                 block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = "डेटा नहीं मिला। सर्वर धीमा है, कृपया फिर से कोशिश करें। (${e.message})"
+                error = "डेटा नहीं मिला। सर्वर धीमा है, कृपया फिर से कोशिश करें।"
             } finally {
                 loading = false
             }
@@ -183,9 +185,10 @@ internal fun KhatauniScreen(
             loading = true
             try {
                 tehsils = BhulekhApi.tehsils(initialDistrict.code)
-                BhulekhApi.prefetchTehsils(initialDistrict.code)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = "तहसील सूची लोड नहीं हुई (${e.message})"
+                error = "तहसील सूची लोड नहीं हुई। कृपया फिर कोशिश करें।"
             } finally {
                 loading = false
             }
@@ -194,6 +197,7 @@ internal fun KhatauniScreen(
 
     LaunchedEffect(village) {
         val d = district; val v = village
+        fasli = ""
         if (d != null && v != null) {
             // Start the slow whole-village owner fetch now, in the
             // background, so it is ready when the user asks for it.
@@ -242,6 +246,8 @@ internal fun KhatauniScreen(
                     }
                 }
                 if (owner != null) markOpened(owner)
+                pdfBusyKey = null
+                pdfProgress = null
                 val result = snackbarHostState.showSnackbar(
                     message = "PDF Downloads mein save ho gaya",
                     actionLabel = "खोलें",
@@ -251,6 +257,8 @@ internal fun KhatauniScreen(
                     KhatauniPdf.openPdf(context, uri)
                 }
             } catch (_: Exception) {
+                pdfBusyKey = null
+                pdfProgress = null
                 snackbarHostState.showSnackbar(
                     message = "PDF नहीं बन सका। सर्वर धीमा है, फिर से कोशिश करें।",
                     withDismissAction = true
@@ -303,6 +311,8 @@ internal fun KhatauniScreen(
                     }
                 }
                 markOpened(owner)
+                pdfBusyKey = null
+                pdfProgress = null
                 val result = snackbarHostState.showSnackbar(
                     message = "PDF Downloads mein save ho gaya",
                     actionLabel = "खोलें",
@@ -312,6 +322,8 @@ internal fun KhatauniScreen(
                     KhatauniPdf.openPdf(context, uri)
                 }
             } catch (_: Exception) {
+                pdfBusyKey = null
+                pdfProgress = null
                 snackbarHostState.showSnackbar(
                     message = "PDF नहीं बन सका। सर्वर धीमा है, फिर से कोशिश करें।",
                     withDismissAction = true
@@ -371,7 +383,11 @@ internal fun KhatauniScreen(
                             "${v.hindi} (${t.hindi})", fontSize = 20.sp, fontWeight = FontWeight.Bold
                         )
                         Text("जिला: ${d.hindi} • ग्राम कोड: ${v.code}", fontSize = 14.sp)
-                        TextButton(onClick = { step = 1; records = null; owners = null }) {
+                        TextButton(onClick = {
+                            step = 1; records = null; owners = null; error = null
+                            wholeVillage = false; input = ""; fasli = ""
+                            sheetOwner = null; sheetRecords = null; ror = null; rorRecord = null
+                        }) {
                             Text("← ग्राम बदलें")
                         }
 
@@ -395,9 +411,13 @@ internal fun KhatauniScreen(
                             if (!khasraMode) for (m in SearchMode.values()) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth().clickable { mode = m }
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        if (mode != m) { mode = m; input = ""; records = null; error = null }
+                                    }
                                 ) {
-                                    RadioButton(mode == m, { mode = m })
+                                    RadioButton(mode == m, {
+                                        if (mode != m) { mode = m; input = ""; records = null; error = null }
+                                    })
                                     Text(m.hindi, fontSize = 16.sp)
                                 }
                             }
@@ -414,8 +434,8 @@ internal fun KhatauniScreen(
                                 },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = if (mode == SearchMode.NAME) KeyboardType.Text
-                                    else KeyboardType.Number
+                                    keyboardType = if (mode == SearchMode.KHATA) KeyboardType.Number
+                                    else KeyboardType.Text
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             )

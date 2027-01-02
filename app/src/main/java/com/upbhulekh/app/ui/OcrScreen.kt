@@ -107,42 +107,87 @@ fun OcrScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var extractedText by remember { mutableStateOf("") }
     var entities by remember { mutableStateOf(OcrExtractors.ExtractedEntities()) }
+    var lastScannedPdf by remember { mutableStateOf<Pair<String, Uri>?>(null) }
 
-    fun runDevanagariOcr(uris: List<Uri>) {
-        if (uris.isEmpty()) return
+    var activeRecognizer by remember { mutableStateOf<com.google.mlkit.vision.text.TextRecognizer?>(null) }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activeRecognizer?.close() }
+            activeRecognizer = null
+        }
+    }
+
+    fun findActivity(ctx: Context): Activity? {
+        var c: Context? = ctx
+        while (c is android.content.ContextWrapper) {
+            if (c is Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
+
+    fun runDevanagariOcr(uris: List<Uri>, onComplete: (() -> Unit)? = null) {
+        if (uris.isEmpty()) {
+            onComplete?.invoke()
+            return
+        }
+        runCatching { activeRecognizer?.close() }
         processing = true
         errorMsg = null
         statusMsg = "फ़ोटो से हिंदी/अंग्रेज़ी टेक्स्ट पढ़ा जा रहा है (Play Services OCR)..."
         val recognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        activeRecognizer = recognizer
         val sb = StringBuilder()
 
+        fun finish(closeError: String? = null) {
+            if (activeRecognizer === recognizer) activeRecognizer = null
+            runCatching { recognizer.close() }
+            processing = false
+            if (closeError != null) {
+                errorMsg = closeError
+            }
+        }
+
         fun processNext(idx: Int) {
+            if (activeRecognizer !== recognizer) return
             if (idx >= uris.size) {
-                recognizer.close()
                 val text = sb.toString().trim()
                 extractedText = text
                 entities = OcrExtractors.extractAll(text)
-                processing = false
                 statusMsg = if (text.isBlank()) "फ़ोटो में कोई साफ़ टेक्स्ट नहीं मिला।" else "OCR पूर्ण (${uris.size} पृष्ठ)"
+                finish()
+                onComplete?.invoke()
                 return
             }
-            try {
-                val img = InputImage.fromFilePath(context, uris[idx])
+            scope.launch {
+                val imgRes = withContext(Dispatchers.IO) {
+                    runCatching { InputImage.fromFilePath(context, uris[idx]) }
+                }
+                if (activeRecognizer !== recognizer) return@launch
+                val img = imgRes.getOrElse { e ->
+                    finish("फ़ोटो नहीं खुल सकी: ${e.message}")
+                    onComplete?.invoke()
+                    return@launch
+                }
                 recognizer.process(img)
                     .addOnSuccessListener { result ->
+                        if (activeRecognizer !== recognizer) return@addOnSuccessListener
                         if (uris.size > 1) sb.appendLine("--- पृष्ठ ${idx + 1} ---")
                         sb.appendLine(result.text)
                         processNext(idx + 1)
                     }
                     .addOnFailureListener { e ->
-                        recognizer.close()
-                        processing = false
-                        errorMsg = "OCR विफल: ${e.message ?: "कृपया साफ़ फ़ोटो चुनें।"}"
+                        if (activeRecognizer !== recognizer) return@addOnFailureListener
+                        val msg = e.message.orEmpty()
+                        val hint = if (msg.contains("model", ignoreCase = true) || msg.contains("unavailable", ignoreCase = true)) {
+                            "पहली बार Play Services हिंदी OCR मॉडल डाउनलोड करने के लिए इंटरनेट चालू रखें।"
+                        } else {
+                            msg.ifBlank { "कृपया साफ़ फ़ोटो चुनें।" }
+                        }
+                        finish("OCR विफल: $hint")
+                        onComplete?.invoke()
                     }
-            } catch (e: Exception) {
-                recognizer.close()
-                processing = false
-                errorMsg = "फ़ोटो नहीं खुल सकी: ${e.message}"
             }
         }
         processNext(0)
@@ -160,24 +205,32 @@ fun OcrScreen(
         if (res.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(res.data) ?: return@rememberLauncherForActivityResult
         val pageUris = scanResult.pages?.map { it.imageUri }.orEmpty()
-        if (pageUris.isNotEmpty()) {
-            runDevanagariOcr(pageUris)
-        }
         val pdfUri = scanResult.pdf?.uri
         if (pdfUri != null) {
             scope.launch {
-                runCatching {
+                val saved = runCatching {
                     withContext(Dispatchers.IO) { saveScannedPdfToDownloads(context, pdfUri) }
-                }.onSuccess { (name, savedUri) ->
+                }
+                saved.onSuccess { (name, savedUri) ->
+                    lastScannedPdf = name to savedUri
                     Toast.makeText(context, "स्कैन PDF सेव हो गई: $name", Toast.LENGTH_SHORT).show()
-                    onOpenPdf(name, savedUri)
+                    if (pageUris.isNotEmpty()) {
+                        runDevanagariOcr(pageUris)
+                    } else {
+                        onOpenPdf(name, savedUri)
+                    }
+                }.onFailure { e ->
+                    Toast.makeText(context, "स्कैन PDF सेव नहीं हो सकी: ${e.message ?: "त्रुटि"}", Toast.LENGTH_LONG).show()
+                    if (pageUris.isNotEmpty()) runDevanagariOcr(pageUris)
                 }
             }
+        } else if (pageUris.isNotEmpty()) {
+            runDevanagariOcr(pageUris)
         }
     }
 
     fun startScanner() {
-        val activity = context as? Activity
+        val activity = findActivity(context)
         if (activity == null) {
             errorMsg = "स्कैनर शुरू नहीं हो सका।"
             return
@@ -217,6 +270,14 @@ fun OcrScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("दस्तावेज़ स्कैन करें (PDF + OCR)", fontWeight = FontWeight.Bold)
+                    }
+                    lastScannedPdf?.let { (pdfName, pdfSavedUri) ->
+                        OutlinedButton(
+                            onClick = { onOpenPdf(pdfName, pdfSavedUri) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("सेव की गई स्कैन PDF खोलें", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     OutlinedButton(
                         enabled = !processing,

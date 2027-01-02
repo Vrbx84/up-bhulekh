@@ -6,7 +6,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import com.upbhulekh.app.data.AppStore
+import com.upbhulekh.app.data.AreaConverter
 import com.upbhulekh.app.data.District
 import com.upbhulekh.app.data.Owner
 import com.upbhulekh.app.data.RecordRow
@@ -15,6 +17,7 @@ import com.upbhulekh.app.data.Tehsil
 import com.upbhulekh.app.data.Village
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 /**
  * Excel-friendly UTF-8 BOM CSV exporter saving directly to Downloads.
@@ -22,10 +25,19 @@ import java.io.FileOutputStream
 object CsvExport {
 
     internal fun esc(value: String?): String {
-        val s = (value ?: "").replace("\r\n", " ").replace("\n", " ").trim()
-        return if (s.contains(',') || s.contains('"')) {
-            "\"${s.replace("\"", "\"\"")}\""
-        } else s
+        val cleaned = (value ?: "")
+            .replace("\r\n", " ")
+            .replace("\n", " ")
+            .replace("\r", " ")
+            .trim()
+        val safe = if (cleaned.isNotEmpty() && cleaned[0] in charArrayOf('=', '+', '-', '@', '\t')) {
+            "'$cleaned"
+        } else {
+            cleaned
+        }
+        return if (safe.contains(',') || safe.contains('"')) {
+            "\"${safe.replace("\"", "\"\"")}\""
+        } else safe
     }
 
     private fun safeName(s: String): String =
@@ -43,18 +55,25 @@ object CsvExport {
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("Downloads में फ़ाइल नहीं बन सकी।")
-            resolver.openOutputStream(uri)?.use { it.write(bytes) }
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return uri
+            try {
+                val out = resolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Downloads आउटपुट स्ट्रीम नहीं खुल सकी।")
+                out.use { it.write(bytes) }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                return uri
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
         }
-        @Suppress("DEPRECATION")
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: File(context.filesDir, "Download")
         dir.mkdirs()
         val file = File(dir, fileName)
         FileOutputStream(file).use { it.write(bytes) }
-        return Uri.fromFile(file)
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
     fun saveVillageOwnersCsv(
@@ -109,8 +128,8 @@ object CsvExport {
                     esc(r.khata),
                     esc(r.khasra),
                     esc(r.uniqueCode),
-                    "%.6f".format(areaHa),
-                    "%.3f".format(areaHa * 3.95369),
+                    String.format(Locale.US, "%.6f", areaHa),
+                    String.format(Locale.US, "%.3f", areaHa * AreaConverter.BIGHA_PRECISE_PER_HECTARE),
                     esc(d?.landTypes?.joinToString(" | ")),
                     esc(d?.revenuePayable),
                     esc(d?.chargeTexts?.joinToString(" | ")),

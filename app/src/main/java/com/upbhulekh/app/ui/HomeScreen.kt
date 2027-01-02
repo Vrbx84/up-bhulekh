@@ -557,7 +557,7 @@ internal fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         onClick = {
-                            val url = info.apkDownloadUrl ?: info.releaseUrl
+                            val url = info.apkDownloadUrl?.takeIf { it.isNotBlank() } ?: info.releaseUrl
                             safeOpenUrl(context, url)
                         }
                     ) {
@@ -590,6 +590,16 @@ internal fun HomeScreen(
                                 onValueChange = onSearchTextChange,
                                 label = { Text("नाम खोजें") },
                                 singleLine = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                                ),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                    onSearch = {
+                                        popupQuery = searchText.trim()
+                                        popupDistrict = null; popupTehsil = null; popupVillage = null
+                                        showSearchPopup = true
+                                    }
+                                ),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
                             )
